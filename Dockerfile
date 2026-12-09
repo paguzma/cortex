@@ -6,7 +6,7 @@ ARG S6_OVERLAY_VERSION=3.2.0.2
 ARG TARGETARCH
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git openssh-client curl ca-certificates xz-utils tzdata \
+ && apt-get install -y --no-install-recommends git openssh-client curl ca-certificates xz-utils tzdata bubblewrap \
  && rm -rf /var/lib/apt/lists/*
 
 RUN set -eux; \
@@ -21,6 +21,15 @@ RUN set -eux; \
     curl -fsSL -o /usr/local/bin/supercronic \
       "https://github.com/aptible/supercronic/releases/download/v${SUPERCRONIC_VERSION}/supercronic-linux-${TARGETARCH:-amd64}"; \
     chmod +x /usr/local/bin/supercronic
+
+# Codex CLI (binario estático musl). bubblewrap (apt) da el sandbox de solo lectura.
+ARG CODEX_VERSION=0.172.0
+RUN set -eux; \
+    case "${TARGETARCH:-amd64}" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) echo "unsupported arch: $TARGETARCH"; exit 1 ;; esac; \
+    curl -fsSL "https://github.com/openai/codex/releases/download/rust-v${CODEX_VERSION}/codex-${arch}-unknown-linux-musl.tar.gz" \
+      | tar -xz -C /usr/local/bin; \
+    mv "/usr/local/bin/codex-${arch}-unknown-linux-musl" /usr/local/bin/codex; \
+    chmod 755 /usr/local/bin/codex
 
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
 COPY --from=uv /uv /usr/local/bin/uv

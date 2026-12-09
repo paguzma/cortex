@@ -16,7 +16,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-docker run -d --name "$NAME" -p "$PORT:8700" -v "$NAME:/data" cortex:e2e >/dev/null
+docker run -d --name "$NAME" -p "$PORT:8700" -v "$NAME:/data" \
+  --security-opt "seccomp=$PWD/docker/seccomp-cortex.json" cortex:e2e >/dev/null
 
 CODE=""
 for _ in $(seq 1 150); do

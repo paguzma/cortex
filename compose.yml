@@ -16,6 +16,11 @@ services:
       # puede falsificar su IP. Vacía (por defecto) no se confía en nadie. Tras editar .env,
       # `docker compose up -d` recrea el contenedor; `restart` no toma el valor nuevo.
       CORTEX_TRUSTED_PROXIES: ${CORTEX_TRUSTED_PROXIES:-}
+    # El sandbox de solo lectura de Codex (bubblewrap) necesita crear namespaces de usuario,
+    # que el perfil seccomp por defecto de Docker prohíbe. Este perfil es el de Docker con
+    # ese único permiso agregado (clone, unshare, mount, umount2, pivot_root).
+    security_opt:
+      - seccomp=./docker/seccomp-cortex.json
     volumes:
       - cortex-data:/data
 
