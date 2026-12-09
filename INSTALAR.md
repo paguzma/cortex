@@ -1,41 +1,71 @@
-# Instalar cortex (instrucciones para Claude)
+# Instalar cortex (instrucciones para el agente)
 
-Este archivo es para **Claude Code**, no para la persona. Alguien te pegó un mensaje pidiéndote
-que instales cortex en su computador siguiendo esto. Asume que la persona **no es técnica**:
-nunca sabe qué es una terminal, Docker ni un archivo JSON, y no tiene que aprenderlo.
+Este archivo es para el **agente** que instala, no para la persona: sirve para **Claude Code**
+(la pestaña Code de la app Claude) y para **Codex** (la app de escritorio de ChatGPT o el CLI).
+Alguien te pegó un mensaje pidiéndote que instales cortex en su computador siguiendo esto.
+Asume que la persona **no es técnica**: nunca sabe qué es una terminal, Docker ni un archivo
+JSON, y no tiene que aprenderlo.
+
+## Antes de empezar: ¿qué agente eres?
+
+Tú sabes qué producto eres. Anótalo en `cortex-instalacion.md` (ver «Reglas») y sigue solo
+las partes de tu rama:
+
+- **Claude** si eres Claude Code (de Anthropic). Tus pasos dicen «Rama Claude».
+- **Codex** si eres Codex (de OpenAI). Tus pasos dicen «Rama Codex».
+
+Los pasos sin rama (Docker, levantar cortex, configurarlo, Python, el acceso directo) son
+iguales para los dos. Abajo, «tu app» es la app donde la persona habla contigo: la app
+Claude o la app de ChatGPT (Codex).
 
 ## Reglas
 
-- Hazlo tú. Solo pídele algo a la persona cuando de verdad no puedas hacerlo tú: los tres
-  momentos de abajo. Cuando llegue uno, **avísale antes** en una o dos frases simples qué va a
-  ver y qué botón apretar, y espera a que te diga que listo.
+- Hazlo tú. Solo pídele algo a la persona cuando de verdad no puedas hacerlo tú: los momentos
+  de abajo. Cuando llegue uno, **avísale antes** en una o dos frases simples qué va a ver y
+  qué botón apretar, y espera a que te diga que listo.
 - Habla en español simple, sin jerga. Cuéntale en una línea qué estás haciendo en cada paso
   («Ahora estoy instalando Docker, el programa donde va a vivir tu memoria»). Las esperas
   largas avísalas («esto tarda unos 5 minutos»).
 - No muestres tokens ni contraseñas en tus mensajes. Van a archivos, no al chat.
-- No toques nada fuera de: Docker Desktop, Python, `~/.claude/settings.json`, el contenedor
-  `cortex`, la carpeta donde estás trabajando y un acceso directo en el escritorio (paso 6). No cambies otras configuraciones del sistema.
-- Lleva el avance en `cortex-instalacion.md` en la carpeta de trabajo (qué pasos terminaste).
-  Si la persona vuelve después de reiniciar y te dice «continúa», léelo y sigue desde ahí.
+- No toques nada fuera de: Docker Desktop, Python, el contenedor `cortex`, la carpeta donde
+  estás trabajando, un acceso directo en el escritorio (paso 7) y la configuración de tu
+  propio agente:
+  - Rama Claude: `~/.claude/settings.json`.
+  - Rama Codex: `~/.codex/config.toml`, `~/.codex/AGENTS.md`, la variable de entorno
+    `CORTEX_MCP_TOKEN` (en Mac: el perfil del shell y un archivo en `~/Library/LaunchAgents/`;
+    en Windows: la variable de usuario; en Linux: el perfil del shell).
+
+  No cambies otras configuraciones del sistema.
+- Lleva el avance en `cortex-instalacion.md` en la carpeta de trabajo (qué agente eres y qué
+  pasos terminaste). Si la persona vuelve después de reiniciar y te dice «continúa», léelo y
+  sigue desde ahí.
 - Si algo falla dos veces seguidas, no improvises: dile en simple qué pasó y que le escriba a
   quien le pasó estas instrucciones, con el mensaje de error.
 
-### Los tres momentos de la persona
+### Los momentos de la persona
 
-Coinciden con la infografía que recibió:
+Coinciden con la infografía que recibió. Los tres primeros son para todos; el 4 y el 5, solo
+con Codex.
 
 1. **«¿Quieres permitir que esta aplicación haga cambios en el dispositivo?»** (Windows): que
    apriete **Sí**. En Mac, en cambio, le pide su contraseña del computador.
 2. **Reiniciar** (solo Windows, si lo pide la instalación de WSL o Docker): que guarde lo que
-   tenga abierto, reinicie, vuelva a abrir Claude, entre a **esta misma conversación** y
-   escriba **continúa**.
+   tenga abierto, reinicie, vuelva a abrir tu app, entre a **esta misma conversación** (está
+   en la lista de la izquierda) y escriba **continúa**.
 3. **Docker Desktop la primera vez**: que acepte la licencia (**Accept**) y que se salte la
    cuenta («Skip» / «Continue without signing in»). Las encuestas también se saltan.
+4. **Aprobar el código de ChatGPT** (Rama Codex, paso 6): que abra un link, entre con su
+   cuenta de ChatGPT y escriba un código que tú le das. Así las rutinas nocturnas de cortex
+   usan su suscripción.
+5. **Aprobar el permiso de cortex en Codex** (Rama Codex, al final): en la conversación nueva,
+   Codex le avisa que hay un hook nuevo para revisar; que lo revise y lo apruebe. Es el que
+   carga el mapa de su memoria al empezar cada conversación.
 
 ## Pasos
 
 Antes de empezar, detecta el sistema operativo y qué shell tienes (en Windows puede ser Git
-Bash o PowerShell). Los comandos de abajo son de referencia: adáptalos a tu shell.
+Bash o PowerShell; Codex en Windows usa PowerShell). Los comandos de abajo son de referencia:
+adáptalos a tu shell.
 
 ### 1. Docker Desktop
 
@@ -64,12 +94,27 @@ defecto. Verifícalo; si no puedes, dile a la persona dónde está y que lo marq
 
 ### 2. Levantar cortex
 
+Primero baja el perfil de seguridad del contenedor a la carpeta de trabajo. Le permite a
+Codex, dentro del contenedor, encerrarse en modo de solo lectura mientras ordena la memoria:
+
 ```
-docker run -d --name cortex --restart unless-stopped -p 127.0.0.1:8700:8700 -v cortex-data:/data ghcr.io/paguzma/cortex:latest
+curl -fsSL -o seccomp-cortex.json https://raw.githubusercontent.com/paguzma/cortex/main/docker/seccomp-cortex.json
 ```
 
+(En PowerShell usa `curl.exe`.) Luego levanta cortex, con la **ruta completa** de ese archivo:
+
+```
+docker run -d --name cortex --restart unless-stopped --security-opt seccomp=<ruta completa a seccomp-cortex.json> -p 127.0.0.1:8700:8700 -v cortex-data:/data ghcr.io/paguzma/cortex:latest
+```
+
+- Si el perfil no baja: en la Rama Claude levanta cortex igual, sin `--security-opt` (solo lo
+  necesitan las rutinas con Codex). En la Rama Codex no sigas: es un caso de «falla dos
+  veces».
 - Si ya existe un contenedor `cortex` (por un intento anterior), no lo borres: si está
-  detenido, `docker start cortex`; si está corriendo, sigue.
+  detenido, `docker start cortex`; si está corriendo, sigue. Única excepción, en la Rama
+  Codex: si `docker inspect -f "{{.HostConfig.SecurityOpt}}" cortex` no muestra `seccomp`,
+  recréalo con `docker rm -f cortex` y el `docker run` de arriba. La memoria vive en el
+  volumen `cortex-data`, que no se borra.
 - Publica **solo** en `127.0.0.1`: así nadie más de la red llega a la memoria.
 - Bajar la imagen tarda unos minutos.
 
@@ -83,10 +128,10 @@ tiene que dar un código distinto de `000`.
 
 Averigua la zona horaria del computador y conviértela a formato IANA (en Windows,
 `tzutil /g` da el nombre de Windows: «Pacific SA Standard Time» es `America/Santiago`; en
-Mac, `readlink /etc/localtime`). Luego:
+Mac, `readlink /etc/localtime`). Luego, con `<agente>` = `claude` o `codex` según tu rama:
 
 ```
-docker exec cortex cortex-quickstart --timezone <zona IANA> --base-url http://127.0.0.1:8700
+docker exec cortex cortex-quickstart --timezone <zona IANA> --base-url http://127.0.0.1:8700 --agent <agente>
 ```
 
 Guarda la salida directamente en `cortex-quickstart.json` en la carpeta de trabajo, sin
@@ -96,12 +141,17 @@ mostrarla. Es un JSON con:
   `cortex-admin.txt` en la carpeta de trabajo, junto con la dirección `setup_url`, en dos
   líneas claras para una persona. Es `null` si cortex ya estaba configurado: entonces ese
   archivo ya debería existir de antes.
-- `settings`: el bloque para conectar Claude Code.
+- Rama Claude: `settings`, el bloque para conectar Claude Code.
+- Rama Codex: `config_toml` (bloque para `~/.codex/config.toml`), `env.CORTEX_MCP_TOKEN`
+  (el token de la memoria), `marketplace_url` (lleva un token), `plugins` (los dos plugins)
+  y `agents_md` (bloque para `~/.codex/AGENTS.md`).
 
 Si el comando sale con código 75, cortex todavía está arrancando: espera 10 segundos y
 reintenta.
 
-### 4. Conectar Claude
+### 4. Conectar tu agente
+
+#### Rama Claude
 
 1. Lee `~/.claude/settings.json` (en Windows, `%USERPROFILE%\.claude\settings.json`). Si
    existe, cópialo antes a `settings.json.antes-de-cortex` en esa misma carpeta.
@@ -114,8 +164,48 @@ reintenta.
    `claude plugin marketplace add "<esa URL>"`. Después
    `claude plugin install cortex@cortex` y `claude plugin install my-skills@cortex`.
    Si el comando `claude` no está disponible en tu shell, sigue: al final le pedirás a la
-   persona que los instale (paso 6).
+   persona que los instale (paso 7).
 4. Borra `cortex-quickstart.json`: tiene los tokens y ya están en `settings.json`.
+
+#### Rama Codex
+
+La carpeta de Codex es `~/.codex` (en Windows, `%USERPROFILE%\.codex`), o la que diga la
+variable `CODEX_HOME` si existe. La app, el CLI y la extensión la comparten.
+
+1. **`config.toml`**. Si `~/.codex/config.toml` existe, cópialo antes a
+   `config.toml.antes-de-cortex` en esa misma carpeta. **Fusiona** el bloque `config_toml`
+   sin borrar lo que ya haya: si ya existe una tabla `[mcp_servers.cortex]` o
+   `[plugins."cortex@cortex"]` / `[plugins."my-skills@cortex"]`, reemplaza **solo esas
+   tablas**; las demás claves quedan como estaban. Si el archivo no existe, créalo con el
+   bloque. Valida que quede un TOML correcto (por ejemplo con `tomllib` de Python 3.11+, si
+   hay). El bloque no lleva tokens: la memoria lee el token de la variable de entorno.
+2. **La variable `CORTEX_MCP_TOKEN`** con el valor de `env.CORTEX_MCP_TOKEN`. Tiene que quedar
+   en el entorno con que arranca Codex, también después de reiniciar el computador. Si ya
+   hay una línea o un valor anterior de esa variable, reemplázalo en vez de agregar otro.
+   - **Mac**: agrega `export CORTEX_MCP_TOKEN="<token>"` al perfil del shell de la persona
+     (`~/.zshrc`; si su shell es bash, `~/.bash_profile`). Para la app, que no lee ese
+     perfil, crea `~/Library/LaunchAgents/local.cortex.mcp-token.plist`: un LaunchAgent con
+     `Label` = `local.cortex.mcp-token`, `RunAtLoad` = `true` y `ProgramArguments` =
+     `/bin/launchctl`, `setenv`, `CORTEX_MCP_TOKEN`, `<token>`. Déjalo con permisos `600`
+     y cárgalo ya: `launchctl bootstrap gui/$(id -u) <ese plist>` (si ya estaba cargado,
+     antes `launchctl bootout gui/$(id -u) <ese plist>`). Comprueba con
+     `launchctl getenv CORTEX_MCP_TOKEN` que la variable quedó (sin mostrar el valor).
+     `launchctl setenv` solo se pierde al reiniciar; el LaunchAgent lo repite en cada inicio
+     de sesión.
+   - **Windows**: `setx CORTEX_MCP_TOKEN "<token>"` (variable de usuario, sin `/M`).
+   - **Linux**: agrega el `export` a `~/.bashrc` (o al perfil del shell que use).
+
+   Las apps que ya están abiertas no ven la variable nueva: por eso al final la persona
+   cierra tu app por completo y la vuelve a abrir (paso 7).
+3. **Los plugins**. Registra el marketplace con `marketplace_url` (lleva un token: no la
+   muestres): `codex plugin marketplace add "<marketplace_url>"`. Después instala los dos
+   de `plugins`: `codex plugin add cortex@cortex` y `codex plugin add my-skills@cortex`. Si
+   el comando `codex` no está disponible en tu shell, o falla, sigue: al final le pedirás a
+   la persona que los instale (paso 7).
+4. **Las instrucciones base**. Agrega el bloque `agents_md` a `~/.codex/AGENTS.md` (créalo
+   si no existe). Si ya hay un bloque entre `<!-- cortex:start -->` y `<!-- cortex:end -->`,
+   reemplaza solo ese tramo; así volver a instalar no lo duplica.
+5. Borra `cortex-quickstart.json`: tiene los tokens y ya están donde tienen que estar.
 
 ### 5. Python (solo Windows, para el mapa de la memoria)
 
@@ -124,7 +214,45 @@ Si `py -3 --version` falla, instala Python:
 `winget install -e --id Python.Python.3.12 --accept-package-agreements --accept-source-agreements`
 (momento 1). Si no se puede, sigue igual: la memoria funciona sin el mapa.
 
-### 6. Terminar
+### 6. Rutinas con Codex (solo Rama Codex)
+
+Las rutinas de mantenimiento nocturno (ordenan y limpian la memoria) corren dentro del
+contenedor con Codex y la cuenta de ChatGPT de la persona. Necesitan **ChatGPT Plus o
+superior**; con el plan gratis no corren. (Otra opción, para quien tenga una API key de
+OpenAI, es cargar `CODEX_API_KEY` en la página de administración; cobra por uso.)
+
+1. Pregúntale si su cuenta de ChatGPT es **Plus, Pro, Business o superior**. Si dice que es
+   la gratis o no sabe, salta este paso: las rutinas quedan apagadas y se activan después.
+2. Antes del momento 4, pídele que active el inicio de sesión con código: en ChatGPT (la web
+   o la app), su perfil → **Configuración → Seguridad**, y que encienda la opción de iniciar
+   sesión con **código de dispositivo** («device code»). Espera a que te diga que listo.
+3. Arranca el login dentro del contenedor, en segundo plano:
+
+   ```
+   docker exec -d cortex sh -c 'mkdir -p /data/config/codex && CODEX_HOME=/data/config/codex codex login --device-auth -c cli_auth_credentials_store="file" > /tmp/codex-login.log 2>&1'
+   ```
+
+   A los pocos segundos lee `docker exec cortex cat /tmp/codex-login.log`: trae un link
+   (`https://auth.openai.com/codex/device`) y un código de un solo uso (dura 15 minutos).
+   Ignora los colores de la terminal que vengan en el texto.
+4. **Momento 4**: dale el link y el código en palabras simples («Abre este link, entra con tu
+   cuenta de ChatGPT y escribe este código: ABCD-1234. Es para que las rutinas de cortex usen
+   tu cuenta»). Este código **sí** se lo muestras: es para ella y vence solo. Espera.
+5. Comprueba cada 10 segundos, hasta 15 minutos:
+   `docker exec cortex sh -c 'CODEX_HOME=/data/config/codex codex login status'` tiene que
+   dejar de decir «Not logged in» y salir con código 0. Si el código venció, repite desde 3.
+   Si dice que el login por código no está habilitado, vuelve a 2.
+6. Deja Codex como agente de las rutinas de esta instancia:
+
+   ```
+   docker exec cortex python3 -c "from cortex import config; c = config.load(); c.setdefault('agent', {})['name'] = 'codex'; config.save(c)"
+   ```
+
+   (Todavía no hay una opción de `cortex-quickstart` para esto; en la página de
+   administración es el paso «Agent».)
+7. Anota en `cortex-instalacion.md` que las rutinas quedaron con Codex.
+
+### 7. Terminar
 
 1. Crea en el escritorio un acceso directo **«Mi cerebro (cortex)»** al panel
    `http://127.0.0.1:8700/os/` (el puerto que usaste). En Windows es un archivo
@@ -135,23 +263,36 @@ Si `py -3 --version` falla, instala Python:
 3. Marca la instalación como terminada en `cortex-instalacion.md`.
 4. Explícale a la persona, en simple:
    - Que el panel que acaba de abrirse es **su cerebro visto desde afuera**: cada nota es un
-     punto, se ordenan por temas y se iluminan cuando Claude lee o escribe. Entra con la
+     punto, se ordenan por temas y se iluminan cuando su agente lee o escribe. Entra con la
      contraseña de `cortex-admin.txt` y lo vuelve a abrir con el acceso directo del escritorio.
-     Es solo para mirar; la memoria se usa conversando con Claude.
-   - Que ya está. Que abra una **conversación nueva** en Code (las conexiones se cargan al
-     empezar una conversación).
-   - Si no pudiste instalar los plugins en el paso 4.3: que en esa conversación nueva escriba
-     `/plugin install cortex@cortex`, Enter, y luego `/plugin install my-skills@cortex`. Si
-     dice que no encuentra el marketplace, que escriba `/plugin` y elija el marketplace
-     `cortex` de la lista.
+     Es solo para mirar; la memoria se usa conversando contigo.
+   - Rama Claude: que ya está. Que abra una **conversación nueva** en Code (las conexiones se
+     cargan al empezar una conversación).
+   - Rama Codex: que **cierre la app por completo** (en Mac, menú de la app → Salir, o
+     Cmd+Q; en Windows, también desde el ícono junto al reloj si queda ahí) y la vuelva a
+     abrir, para que vea la conexión nueva. Después, que abra una **conversación nueva de
+     Codex** en la misma carpeta `cortex`.
+   - Rama Codex, momento 5: en esa conversación nueva Codex le va a avisar que hay un hook
+     para revisar (en la app, un aviso **Review hooks** junto al cuadro de texto, o en
+     Configuración → Hooks). Que lo abra, vea que es el de **cortex** y lo apruebe.
+   - Si no pudiste instalar los plugins en el paso 4:
+     - Rama Claude: que en esa conversación nueva escriba `/plugin install cortex@cortex`,
+       Enter, y luego `/plugin install my-skills@cortex`. Si dice que no encuentra el
+       marketplace, que escriba `/plugin` y elija el marketplace `cortex` de la lista.
+     - Rama Codex: que abra **Plugins** en la app (en el CLI, escribiendo `/plugins`), busque
+       el marketplace **cortex** e instale **cortex** y **my-skills**. Después, otra
+       conversación nueva.
    - La prueba: en esa conversación, «Recuerda que mi comida favorita es la pizza»; luego, en
      otra conversación nueva, «¿Cuál es mi comida favorita?».
    - Que su memoria vive en su computador y funciona mientras Docker Desktop esté abierto.
    - Que en `cortex-admin.txt` (dile en qué carpeta) quedó la contraseña de la página de
      administración: que no la borre ni la comparta.
-   - Que las rutinas de mantenimiento nocturno (ordenan la memoria con Claude) quedan
-     apagadas; se activan después en la página de administración con un token de
+   - Rama Claude: que las rutinas de mantenimiento nocturno (ordenan la memoria con Claude)
+     quedan apagadas; se activan después en la página de administración con un token de
      `claude setup-token`, si algún día quiere.
+   - Rama Codex: si hiciste el paso 6, que las rutinas nocturnas ordenan su memoria con su
+     cuenta de ChatGPT; si no, que quedan apagadas y se activan después en la página de
+     administración (paso «Agent»).
 
 ## Si algo sale mal
 
@@ -161,4 +302,8 @@ Si `py -3 --version` falla, instala Python:
   pública. No sigas: avísale a la persona que le escriba a quien le pasó esto.
 - **El puerto 8700 está ocupado**: usa otro (`-p 127.0.0.1:8701:8700`) y pasa
   `--base-url http://127.0.0.1:8701` a `cortex-quickstart`.
+- **Rama Codex, la memoria no aparece en la conversación nueva**: casi siempre es la
+  variable `CORTEX_MCP_TOKEN`, que la app no ve. Revisa que esté (Mac:
+  `launchctl getenv CORTEX_MCP_TOKEN`; Windows: `[Environment]::GetEnvironmentVariable("CORTEX_MCP_TOKEN", "User")`)
+  sin mostrar el valor, y que la persona haya cerrado la app por completo antes de abrirla.
 - **Ver los logs**: `docker logs --tail 80 cortex`.

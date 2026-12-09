@@ -22,9 +22,29 @@ Levantas un contenedor, entras a una URL y conectas tus máquinas.
 
 ## Arranque
 
-¿No eres técnico? Abre Claude Code (o la pestaña **Code** de la app Claude) y pégale:
+¿No eres técnico? Abre Claude Code (o la pestaña **Code** de la app Claude), o Codex (en la
+app de ChatGPT, con acceso completo), y pégale:
 «Instala cortex en este computador siguiendo https://github.com/paguzma/cortex/blob/main/INSTALAR.md».
-Claude hace todo y te avisa cuando necesite un clic tuyo.
+Tu agente hace todo y te avisa cuando necesite un clic tuyo.
+
+### Claude o Codex
+
+cortex funciona con cualquiera de los dos, como cliente y para las rutinas. Para pasarle a
+alguien la guía de una página:
+
+- Con Claude: [`docs/instalar-cortex-claude.pdf`](docs/instalar-cortex-claude.pdf)
+  (`docs/instalar-cortex.pdf` es la misma).
+- Con Codex: [`docs/instalar-cortex-codex.pdf`](docs/instalar-cortex-codex.pdf).
+
+Las dos salen de [`docs/instalar-infografia.html`](docs/instalar-infografia.html)
+(`?agent=claude` o `?agent=codex`).
+
+Con Codex, las rutinas necesitan **ChatGPT Plus o superior** (con la sesión de
+`codex login --device-auth`) o una API key de OpenAI (`CODEX_API_KEY`, cobra por uso). Corren
+dentro del sandbox de solo lectura de Codex, que necesita el perfil seccomp
+`docker/seccomp-cortex.json`: `compose.yml` ya lo usa; con `docker run` pásalo con
+`--security-opt seccomp=docker/seccomp-cortex.json`. Sin él, las rutinas con Codex fallan con
+«Codex sandbox unavailable on this host».
 
 A mano, con la imagen publicada:
 

@@ -111,7 +111,31 @@
   .tip b { display: block; color: var(--ink); font-size: 10pt; margin-bottom: .8mm; }
 
   footer { margin-top: auto; text-align: center; color: var(--muted); font-size: 9pt; }
+
+  /* Dos variantes desde este mismo archivo: ?agent=claude (por defecto) o ?agent=codex.
+     Lo que solo va en una lleva data-for; el script de abajo quita lo de la otra.
+     Los PDF (una página cada uno) se imprimen con Chrome sin interfaz, desde docs/:
+       chrome --headless --no-pdf-header-footer --virtual-time-budget=3000 \
+         --print-to-pdf=instalar-cortex-<agente>.pdf "file://$PWD/instalar-infografia.html?agent=<agente>"
+     y instalar-cortex.pdf es una copia de la de Claude. */
+  .mgrid.five { grid-template-columns: repeat(6, 1fr); }
+  .mgrid.five .m { grid-column: span 2; }
+  .mgrid.five .m:nth-child(4) { grid-column: 2 / span 2; }
 </style>
+<script>
+  // Variante y alto de página (mm) de cada una: la de Codex tiene dos momentos más.
+  var AGENTS = { claude: 458, codex: 540 };
+  var agent = new URLSearchParams(location.search).get("agent");
+  if (!(agent in AGENTS)) agent = "claude";
+  var page = document.createElement("style");
+  page.textContent = "@page { size: 210mm " + AGENTS[agent] + "mm; margin: 0; } body { height: " + AGENTS[agent] + "mm; }";
+  document.head.appendChild(page);
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-for]").forEach(function (el) {
+      if (el.getAttribute("data-for") !== agent) el.remove();
+    });
+  });
+</script>
 </head>
 <body>
 
@@ -125,22 +149,25 @@
   </div>
   <div>
     <h1>Instala cortex<br>en tu computador</h1>
-    <p class="sub">Unos 30 minutos, casi todos esperando. Claude hace el trabajo; tú solo haces 3 clics.</p>
+    <p class="sub" data-for="claude">Unos 30 minutos, casi todos esperando. Claude hace el trabajo; tú solo haces 3 clics.</p>
+    <p class="sub" data-for="codex">Unos 30 minutos, casi todos esperando. Codex hace el trabajo; tú solo haces unos pocos clics.</p>
   </div>
 </header>
 
 <div class="what">
   <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#e8743b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg>
-  <p><b>¿Qué es cortex?</b> Una memoria para tu Claude. Lo que le cuentes hoy lo va a recordar en la próxima conversación: tus proyectos, tus preferencias, lo que estás haciendo. Todo queda guardado en tu propio computador.</p>
+  <p data-for="claude"><b>¿Qué es cortex?</b> Una memoria para tu Claude. Lo que le cuentes hoy lo va a recordar en la próxima conversación: tus proyectos, tus preferencias, lo que estás haciendo. Todo queda guardado en tu propio computador.</p>
+  <p data-for="codex"><b>¿Qué es cortex?</b> Una memoria para tu Codex. Lo que le cuentes hoy lo va a recordar en la próxima conversación: tus proyectos, tus preferencias, lo que estás haciendo. Todo queda guardado en tu propio computador.</p>
 </div>
 
 <div class="legend">
   <span><i class="dot" style="background:var(--you)"></i> Lo haces tú</span>
-  <span><i class="dot" style="background:var(--accent)"></i> Lo hace Claude</span>
+  <span data-for="claude"><i class="dot" style="background:var(--accent)"></i> Lo hace Claude</span>
+  <span data-for="codex"><i class="dot" style="background:var(--accent)"></i> Lo hace Codex</span>
 </div>
 
 <section class="steps">
-  <div class="step">
+  <div class="step" data-for="claude">
     <div class="num">1</div>
     <div>
       <h2>Instala Claude <span class="tag you">tú</span></h2>
@@ -149,12 +176,30 @@
     </div>
   </div>
 
-  <div class="step">
+  <div class="step" data-for="codex">
+    <div class="num">1</div>
+    <div>
+      <h2>Instala la app de ChatGPT <span class="tag you">tú</span></h2>
+      <p>Descárgala desde <b>chatgpt.com/download</b> (trae Codex adentro), instálala y entra con tu cuenta de ChatGPT.</p>
+      <p class="note">Para que cortex ordene tu memoria cada noche necesitas ChatGPT Plus o superior. Con el plan gratis la memoria funciona igual, pero sin ese orden nocturno.</p>
+    </div>
+  </div>
+
+  <div class="step" data-for="claude">
     <div class="num">2</div>
     <div>
       <h2>Abre la pestaña «Code» <span class="tag you">tú</span></h2>
       <p>Arriba en la app, cambia de <b>Chat</b> a <b>Code</b>. Te va a pedir una carpeta: crea una llamada <b>cortex</b> en <b>Documentos</b> y elígela.</p>
       <p class="note">Si ves un selector de permisos junto al cuadro de texto, elige el modo automático: así Claude no te pregunta por cada paso.</p>
+    </div>
+  </div>
+
+  <div class="step" data-for="codex">
+    <div class="num">2</div>
+    <div>
+      <h2>Abre Codex en una carpeta <span class="tag you">tú</span></h2>
+      <p>En la app, elige <b>Codex</b> y abre una carpeta: crea una llamada <b>cortex</b> en <b>Documentos</b> y elígela.</p>
+      <p class="note">Debajo del cuadro de texto está el selector de permisos: elige <b>Full access</b> (acceso completo). Así Codex puede instalar Docker sin preguntarte por cada paso.</p>
     </div>
   </div>
 
@@ -171,16 +216,24 @@
     </div>
   </div>
 
-  <div class="step">
+  <div class="step" data-for="claude">
     <div class="num">4</div>
     <div>
       <h2>Claude instala todo <span class="tag claude">Claude</span></h2>
       <p>Instala Docker (el programa donde vive cortex), levanta cortex, lo conecta a tu Claude y prueba que funcione. Si te pregunta si puede seguir, responde <b>sí</b>.</p>
     </div>
   </div>
+
+  <div class="step" data-for="codex">
+    <div class="num">4</div>
+    <div>
+      <h2>Codex instala todo <span class="tag claude">Codex</span></h2>
+      <p>Instala Docker (el programa donde vive cortex), levanta cortex, lo conecta a tu Codex y prueba que funcione. Si te pregunta si puede seguir, responde <b>sí</b>.</p>
+    </div>
+  </div>
 </section>
 
-<section class="moments">
+<section class="moments" data-for="claude">
   <h2>Los 3 momentos en que Claude te va a necesitar</h2>
   <p>Windows no deja que nadie más los haga por ti. Cuando aparezcan, haz esto:</p>
   <div class="mgrid">
@@ -202,10 +255,48 @@
   </div>
 </section>
 
-<section class="test">
+<section class="moments" data-for="codex">
+  <h2>Los 5 momentos en que Codex te va a necesitar</h2>
+  <p>Son cosas que nadie más puede hacer por ti. Codex te avisa antes de cada una; cuando aparezcan, haz esto:</p>
+  <div class="mgrid five">
+    <div class="m">
+      <h3>Una ventana pregunta «¿Quieres permitir que esta aplicación haga cambios?»</h3>
+      <p>Es Windows pidiendo permiso para instalar Docker. En Mac te pide tu contraseña.</p>
+      <span class="btn">Sí</span>
+    </div>
+    <div class="m">
+      <h3>Windows pide reiniciar</h3>
+      <p>Reinicia. Al volver, abre la app de ChatGPT, entra a la misma conversación de Codex (está en la lista de la izquierda) y escribe:</p>
+      <span class="btn">continúa</span>
+    </div>
+    <div class="m">
+      <h3>Docker muestra su licencia o pide crear cuenta</h3>
+      <p>Acepta la licencia. La cuenta no hace falta: busca «Skip» o «Continue without signing in».</p>
+      <span class="btn">Accept</span>
+    </div>
+    <div class="m">
+      <h3>Codex te da un link y un código</h3>
+      <p>Es para que cortex ordene tu memoria con tu cuenta. Antes te pide activar el «código de dispositivo» en ChatGPT, en Configuración → Seguridad. Abre el link, entra y escribe:</p>
+      <span class="btn">el código</span>
+    </div>
+    <div class="m">
+      <h3>Codex pide revisar un hook</h3>
+      <p>En la conversación nueva aparece <b>Review hooks</b>. Ábrelo y aprueba el de cortex: es el que le muestra tu memoria a Codex.</p>
+      <span class="btn">Aprobar cortex</span>
+    </div>
+  </div>
+</section>
+
+<section class="test" data-for="claude">
   <h2>Pruébalo cuando Claude diga que terminó</h2>
   <div class="bubble"><small>En una conversación de Code, escribe:</small>«Recuerda que mi comida favorita es la pizza.»</div>
   <div class="bubble"><small>Abre una conversación nueva y pregunta:</small>«¿Cuál es mi comida favorita?» Si responde pizza, cortex funciona.</div>
+</section>
+
+<section class="test" data-for="codex">
+  <h2>Pruébalo cuando Codex diga que terminó</h2>
+  <div class="bubble"><small>Cierra la app del todo, vuélvela a abrir y, en una conversación nueva de Codex, escribe:</small>«Recuerda que mi comida favorita es la pizza.»</div>
+  <div class="bubble"><small>Abre otra conversación nueva y pregunta:</small>«¿Cuál es mi comida favorita?» Si responde pizza, cortex funciona.</div>
 </section>
 
 <section class="panel">
@@ -216,17 +307,22 @@
   </svg>
   <div>
     <h2>Mira tu cerebro por dentro</h2>
-    <p>Al terminar, Claude te abre <b>tu panel</b> y te deja en el escritorio un acceso directo llamado <b>«Mi cerebro (cortex)»</b>. Ahí ves cada recuerdo como un punto, ordenados por tema, y cómo se iluminan cuando Claude lee o escribe. Para entrar usa la contraseña que Claude deja en <b>cortex-admin.txt</b>, en tu carpeta cortex. No la borres ni la compartas.</p>
+    <p data-for="claude">Al terminar, Claude te abre <b>tu panel</b> y te deja en el escritorio un acceso directo llamado <b>«Mi cerebro (cortex)»</b>. Ahí ves cada recuerdo como un punto, ordenados por tema, y cómo se iluminan cuando Claude lee o escribe. Para entrar usa la contraseña que Claude deja en <b>cortex-admin.txt</b>, en tu carpeta cortex. No la borres ni la compartas.</p>
+    <p data-for="codex">Al terminar, Codex te abre <b>tu panel</b> y te deja en el escritorio un acceso directo llamado <b>«Mi cerebro (cortex)»</b>. Ahí ves cada recuerdo como un punto, ordenados por tema, y cómo se iluminan cuando Codex lee o escribe. Para entrar usa la contraseña que Codex deja en <b>cortex-admin.txt</b>, en tu carpeta cortex. No la borres ni la compartas.</p>
   </div>
 </section>
 
 <section class="tips">
-  <div class="tip"><b>Docker abierto</b>Cortex funciona mientras Docker Desktop esté abierto. Claude lo deja arrancando solo al prender el computador.</div>
-  <div class="tip"><b>Se usa conversando</b>El panel es para mirar. Para guardar o recordar algo, simplemente pídeselo a Claude en la pestaña Code.</div>
-  <div class="tip"><b>Si algo falla</b>Cuéntale a Claude qué ves, o pégale el mensaje de error. Si se traba, escríbele a quien te pasó esto.</div>
+  <div class="tip" data-for="claude"><b>Docker abierto</b>Cortex funciona mientras Docker Desktop esté abierto. Claude lo deja arrancando solo al prender el computador.</div>
+  <div class="tip" data-for="codex"><b>Docker abierto</b>Cortex funciona mientras Docker Desktop esté abierto. Codex lo deja arrancando solo al prender el computador.</div>
+  <div class="tip" data-for="claude"><b>Se usa conversando</b>El panel es para mirar. Para guardar o recordar algo, simplemente pídeselo a Claude en la pestaña Code.</div>
+  <div class="tip" data-for="codex"><b>Se usa conversando</b>El panel es para mirar. Para guardar o recordar algo, simplemente pídeselo a Codex en una conversación.</div>
+  <div class="tip" data-for="claude"><b>Si algo falla</b>Cuéntale a Claude qué ves, o pégale el mensaje de error. Si se traba, escríbele a quien te pasó esto.</div>
+  <div class="tip" data-for="codex"><b>Si algo falla</b>Cuéntale a Codex qué ves, o pégale el mensaje de error. Si se traba, escríbele a quien te pasó esto.</div>
 </section>
 
-<footer>cortex · memoria para tu Claude</footer>
+<footer data-for="claude">cortex · memoria para tu Claude</footer>
+<footer data-for="codex">cortex · memoria para tu Codex</footer>
 
 </body>
 </html>
