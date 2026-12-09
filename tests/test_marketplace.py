@@ -179,6 +179,7 @@ PLUGIN_FINGERPRINTS = {
     "0.1.3": "cf5ca8101c3b",
     "0.1.4": "8778db9c822b",
     "0.1.5": "f32c9a73b78e",
+    "0.1.6": "94324dfd6958",
 }
 
 
@@ -199,3 +200,79 @@ def test_plugin_assets_change_only_with_a_version_bump():
     current = json.loads((assets() / "plugin" / ".claude-plugin" / "plugin.json").read_text())["version"]
     assert PLUGIN_FINGERPRINTS.get(current) == _plugin_fingerprint(), (
         f"assets/plugin cambió sin subir su versión ({current}): súbela y registra la huella")
+
+
+# --- Codex ---
+
+def codex_version(m: Market, plugin: str) -> str:
+    return json.loads((m.repo / "plugins" / plugin / ".codex-plugin" / "plugin.json").read_text())["version"]
+
+
+def test_codex_manifests_mirror_claude(market):
+    for plugin in (BASE, USER):
+        claude = json.loads((market.repo / "plugins" / plugin / ".claude-plugin" / "plugin.json").read_text())
+        codex = json.loads((market.repo / "plugins" / plugin / ".codex-plugin" / "plugin.json").read_text())
+        assert codex["name"] == claude["name"] == plugin
+        assert codex["version"] == claude["version"]
+        assert codex["description"] == claude["description"]
+        assert codex["skills"] == "./skills/"
+    base = json.loads((market.base_dir / ".codex-plugin" / "plugin.json").read_text())
+    assert base["hooks"] == "./hooks/codex.json"
+    assert (market.base_dir / "hooks" / "codex.json").exists()
+    assert "hooks" not in json.loads((market.user_dir / ".codex-plugin" / "plugin.json").read_text())
+
+
+def test_codex_marketplace_lists_same_plugins(market):
+    claude = json.loads((market.repo / ".claude-plugin" / "marketplace.json").read_text())
+    codex = json.loads((market.repo / ".agents" / "plugins" / "marketplace.json").read_text())
+    assert codex["name"] == claude["name"] == "cortex"
+    assert [p["name"] for p in codex["plugins"]] == [p["name"] for p in claude["plugins"]]
+    for entry in codex["plugins"]:
+        # relativa a la raíz del repo, no a .agents/plugins/
+        path = entry["source"]["path"]
+        assert entry["source"]["source"] == "local" and path.startswith("./")
+        assert (market.repo / path / ".codex-plugin" / "plugin.json").exists()
+        assert entry["policy"]["installation"] and entry["policy"]["authentication"]
+        assert entry["category"]
+
+
+def test_bumps_keep_both_manifests_equal(market):
+    market.save_skill_md("nota", SKILL.format(n="nota"), create=True)
+    assert codex_version(market, USER) == version(market, USER) == "0.1.1"
+    market.sync_base(assets() / "plugin", "https://otra.example")
+    assert codex_version(market, BASE) == version(market, BASE) == bumped(ASSET_VERSION)
+    assert git(market.repo, "status", "--porcelain").strip() == ""
+
+
+def test_codex_hook_definition_is_stable():
+    # Codex pide confiar en el hook de nuevo si cambia su definición: el comando no debe
+    # depender de la versión ni de la instancia.
+    hooks = json.loads((assets() / "plugin" / "hooks" / "codex.json").read_text())
+    entry = hooks["hooks"]["SessionStart"][0]
+    hook = entry["hooks"][0]
+    assert hook["type"] == "command"
+    assert "${PLUGIN_ROOT}/hooks/session_start.py" in hook["command"]
+    assert "%PLUGIN_ROOT%" in hook["commandWindows"]
+    assert "startup" in entry["matcher"]
+    assert hook["additionalContextLimit"] > 0
+    assert not (assets() / "plugin" / "mcp.json").exists()
+
+
+def test_old_marketplace_gets_codex_files_in_one_commit(tmp_path):
+    m = Market(tmp_path / "plugins", tmp_path / "public.git")
+    m.seed()
+    m.sync_base(assets() / "plugin", "http://cortex.local:8700")
+    # simula un marketplace sembrado antes de Codex
+    for path in (m.repo / ".agents", m.base_dir / ".codex-plugin", m.user_dir / ".codex-plugin"):
+        shutil.rmtree(path)
+    from cortex.gitutil import commit_all
+    commit_all(m.repo, "antes de Codex")
+    before = int(git(m.repo, "rev-list", "--count", "HEAD"))
+    user_version = version(m, USER)
+    assert m.sync_base(assets() / "plugin", "http://cortex.local:8700") is True
+    assert int(git(m.repo, "rev-list", "--count", "HEAD")) == before + 1
+    assert (m.repo / ".agents" / "plugins" / "marketplace.json").exists()
+    assert codex_version(m, BASE) == version(m, BASE)
+    assert codex_version(m, USER) == version(m, USER) == user_version
+    assert m.sync_base(assets() / "plugin", "http://cortex.local:8700") is False
+    assert int(git(m.repo, "rev-list", "--count", "HEAD")) == before + 1

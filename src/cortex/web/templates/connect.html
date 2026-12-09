@@ -4,9 +4,28 @@
 <h1>Connect a machine</h1>
 <p class="lead">Everything below is specific to this instance ({{ base_url }}). Treat the tokens like passwords.</p>
 
-<h2>Claude Code</h2>
+<p><a href="#claude">Claude Code</a> · <a href="#codex">Codex</a></p>
+
+<h2 id="claude">Claude Code</h2>
 <p>Merge this into <code>~/.claude/settings.json</code>, then open a Claude Code session and run <code>/plugin install cortex@cortex</code> and <code>/plugin install my-skills@cortex</code>.</p>
 <pre>{{ settings }}</pre>
+
+<h2 id="codex">Codex</h2>
+<p>The Codex CLI and the desktop app share <code>~/.codex</code>: set this up once for both.</p>
+<label>1. Add this to <code>~/.codex/config.toml</code></label>
+<pre>{{ codex.config_toml }}</pre>
+<label>2. Put the MCP token in the environment Codex starts from</label>
+<p class="hint">macOS (shell profile for the CLI, <code>launchctl</code> for the desktop app; repeat <code>launchctl</code> after a restart):</p>
+<pre>{{ codex.env_instructions.macos }}</pre>
+<p class="hint">Windows (user environment variable, in PowerShell; restart Codex afterwards):</p>
+<pre>{{ codex.env_instructions.windows }}</pre>
+<p class="hint">Linux:</p>
+<pre>{{ codex.env_instructions.linux }}</pre>
+<label>3. Add the plugin marketplace</label>
+<pre>{{ codex.marketplace_command }}</pre>
+<p>Then run <code>codex</code>, open <code>/plugins</code> and install {% for p in codex.plugins %}<code>{{ p }}</code>{% if not loop.last %} and {% endif %}{% endfor %}. Codex asks once to trust the cortex session-start hook (the memory map).</p>
+<label>4. Add this to <code>~/.codex/AGENTS.md</code></label>
+<pre>{{ codex.agents_md }}</pre>
 
 <h2>Other MCP clients</h2>
 <p>MCP over HTTP at <code>{{ base_url }}/mcp</code> with the header <code>Authorization: Bearer &lt;MCP token&gt;</code>. Without the skills, the client should read <code>SCHEMA.md</code> before writing.</p>

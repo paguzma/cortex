@@ -1,0 +1,19 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${PLUGIN_ROOT}/hooks/session_start.py\" 2>/dev/null || python \"${PLUGIN_ROOT}/hooks/session_start.py\"",
+            "commandWindows": "py -3 \"%PLUGIN_ROOT%\\hooks\\session_start.py\" 2>NUL || python \"%PLUGIN_ROOT%\\hooks\\session_start.py\"",
+            "timeout": 15,
+            "statusMessage": "Loading the cortex memory map",
+            "additionalContextLimit": 5000
+          }
+        ]
+      }
+    ]
+  }
+}

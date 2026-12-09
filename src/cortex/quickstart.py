@@ -6,8 +6,11 @@ Pensado para que un agente instale cortex por alguien que no es técnico:
 
 Reclama la instancia con una contraseña de admin generada, configura nombre, zona horaria y
 URL, salta la credencial de Claude y el respaldo git (se configuran después en /setup) y
-imprime un JSON con la contraseña y el bloque para ~/.claude/settings.json. Volver a correrlo
-no cambia la contraseña: solo aplica las opciones que se pasen y vuelve a imprimir el bloque.
+imprime un JSON con la contraseña y los bloques del agente pedido: con `--agent claude` (por
+defecto) el de ~/.claude/settings.json; con `--agent codex` el de ~/.codex/config.toml, la
+variable de entorno, la URL del marketplace y el bloque para ~/.codex/AGENTS.md. Volver a
+correrlo no cambia la contraseña: solo aplica las opciones que se pasen y vuelve a imprimir
+los bloques.
 """
 import argparse
 import json
@@ -16,16 +19,11 @@ import sys
 import zoneinfo
 
 from . import auth, config, paths, seed, services
+from .clients import AGENTS, client_settings, codex_client
 from .marketplace import Market
 from .secrets import LocalBackend
 
 DEFAULT_BASE_URL = "http://localhost:8700"
-
-
-def client_settings(base_url: str, mcp_token: str, plugins_token: str) -> dict:
-    # Importado aquí: la UI arrastra Starlette y plantillas que este comando no necesita.
-    from .web.app import client_settings as settings
-    return settings(base_url, mcp_token, plugins_token)
 
 
 def parse(argv: list[str]) -> argparse.Namespace:
@@ -33,6 +31,8 @@ def parse(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--name", help="nombre de la instancia (por defecto: cortex)")
     parser.add_argument("--timezone", help="zona horaria IANA, p. ej. America/Santiago (por defecto: UTC)")
     parser.add_argument("--base-url", help=f"URL con que los clientes llegan a cortex (por defecto: {DEFAULT_BASE_URL})")
+    parser.add_argument("--agent", choices=AGENTS, default="claude",
+                        help="agente que se conecta: claude (por defecto) o codex")
     return parser.parse_args(argv)
 
 
@@ -83,12 +83,18 @@ def main(argv: list[str] | None = None) -> int:
         Market(paths.plugins_dir(), paths.plugins_public_dir()).sync_base(
             seed.assets() / "plugin", cfg["instance"]["base_url"])
 
-    print(json.dumps({
+    out = {
         "admin_password": password,
         "setup_url": cfg["instance"]["base_url"] + "/setup",
-        "settings": client_settings(cfg["instance"]["base_url"], tokens["CORTEX_MCP_TOKEN"],
-                                    tokens["CORTEX_PLUGINS_TOKEN"]),
-    }, indent=2))
+    }
+    client_args = (cfg["instance"]["base_url"], tokens["CORTEX_MCP_TOKEN"],
+                   tokens["CORTEX_PLUGINS_TOKEN"])
+    if args.agent == "codex":
+        out["agent"] = "codex"
+        out.update(codex_client(*client_args))
+    else:
+        out["settings"] = client_settings(*client_args)
+    print(json.dumps(out, indent=2, ensure_ascii=False))
     return 0
 
 

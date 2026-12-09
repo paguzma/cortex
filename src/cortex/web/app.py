@@ -8,7 +8,6 @@ from datetime import datetime
 import zoneinfo
 from datetime import date
 from pathlib import Path
-from urllib.parse import urlsplit, urlunsplit
 
 from starlette.applications import Starlette
 from starlette.datastructures import UploadFile
@@ -24,6 +23,7 @@ from ..routines import report as routine_report
 from ..routines import runner
 from ..routines.schedule import validate_schedule, write_crontab
 from . import githttp
+from ..clients import client_settings, codex_client
 from ..marketplace import SKILL_NAME_RE, Market, SkillError
 from ..secrets import (BOOTSTRAP, INTERNAL, LocalBackend, SecretError, backend_from_config,
                        resolve_env)
@@ -374,23 +374,6 @@ async def skill_delete(request: Request) -> Response:
     return go("/setup/skills")
 
 
-def plugins_url(base_url: str, token: str) -> str:
-    parts = urlsplit(base_url)
-    return urlunsplit((parts.scheme, f"cortex:{token}@{parts.netloc}",
-                       parts.path.rstrip("/") + "/plugins.git", "", ""))
-
-
-def client_settings(base_url: str, mcp_token: str, plugins_token: str) -> dict:
-    return {
-        "env": {"CORTEX_MCP_TOKEN": mcp_token},
-        "extraKnownMarketplaces": {"cortex": {
-            "source": {"source": "git", "url": plugins_url(base_url, plugins_token)},
-            "autoUpdate": True,
-        }},
-        "enabledPlugins": {"cortex@cortex": True, "my-skills@cortex": True},
-    }
-
-
 @protected
 async def connect(request: Request) -> Response:
     cfg = config.load()
@@ -405,8 +388,10 @@ async def connect(request: Request) -> Response:
     mcp_token = tokens.get("CORTEX_MCP_TOKEN", "")
     plugins_token = tokens.get("CORTEX_PLUGINS_TOKEN", "")
     settings = json.dumps(client_settings(base_url, mcp_token, plugins_token), indent=2)
+    codex = codex_client(base_url, mcp_token, plugins_token)
     return render(request, "connect.html", base_url=base_url, mcp_token=mcp_token,
-                  plugins_token=plugins_token, settings=settings, msg=msg, ok=ok)
+                  plugins_token=plugins_token, settings=settings, codex=codex,
+                  msg=msg, ok=ok)
 
 
 @protected

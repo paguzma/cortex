@@ -35,6 +35,30 @@ MARKETPLACE = {
     ],
 }
 
+# Codex lee su marketplace en .agents/plugins/marketplace.json (y también el de Claude, pero
+# el propio admite policy y category). Las rutas son relativas a la raíz del repo, no a
+# .agents/plugins/.
+CODEX_MARKETPLACE_PATH = PurePosixPath(".agents/plugins/marketplace.json")
+CODEX_MARKETPLACE = {
+    "name": MARKETPLACE["name"],
+    "interface": {"displayName": "cortex"},
+    "plugins": [
+        {"name": p["name"],
+         "source": {"source": "local", "path": p["source"]},
+         "description": p["description"],
+         "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+         "category": "Productivity"}
+        for p in MARKETPLACE["plugins"]
+    ],
+}
+# Manifiesto de Codex por plugin: se deriva siempre del de Claude, que es la fuente de la
+# versión, así ambos quedan idénticos. Formato «compatibilidad» (.codex-plugin/plugin.json):
+# solo se lee si no hay un plugin.json raíz con extensions.com.openai, y aquí no lo hay.
+CODEX_MANIFEST = PurePosixPath(".codex-plugin/plugin.json")
+# Hook de SessionStart propio de Codex: declarado en el manifiesto reemplaza el hooks/hooks.json
+# por defecto (que es el de Claude, con sintaxis de bash para Windows).
+CODEX_HOOKS = {BASE: "./hooks/codex.json"}
+
 
 class SkillError(ValueError):
     pass
@@ -76,20 +100,67 @@ def _read_version(plugin_json: Path) -> str:
     return json.loads(plugin_json.read_text())["version"]
 
 
-def _write_version(plugin_json: Path, version: str) -> None:
-    data = json.loads(plugin_json.read_text())
-    data["version"] = version
+def _dump(data: dict) -> str:
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def _atomic_write(path: Path, text: str) -> None:
     # temporal con nombre único en el mismo directorio: un «plugin.tmp» huérfano entraría al
     # repo del marketplace con el siguiente commit_all
-    fd, tmp = tempfile.mkstemp(dir=plugin_json.parent, prefix=".plugin-", suffix=".tmp")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    mode = path.stat().st_mode & 0o777 if path.exists() else 0o644
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".plugin-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
-        os.chmod(tmp, plugin_json.stat().st_mode & 0o777)
-        os.replace(tmp, plugin_json)
+            fh.write(text)
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
+
+
+def codex_manifest(claude_manifest: dict) -> dict:
+    """Manifiesto de Codex equivalente al de Claude: mismo nombre, versión y descripción."""
+    name = claude_manifest["name"]
+    data = {
+        "name": name,
+        "version": claude_manifest["version"],
+        "description": claude_manifest.get("description", ""),
+        "author": claude_manifest.get("author", {"name": "cortex"}),
+        "skills": "./skills/",
+        "interface": {
+            "displayName": name,
+            "shortDescription": claude_manifest.get("description", ""),
+            "developerName": "cortex",
+            "category": "Productivity",
+        },
+    }
+    if name in CODEX_HOOKS:
+        data["hooks"] = CODEX_HOOKS[name]
+    return data
+
+
+def _codex_manifest_path(plugin_json: Path) -> Path:
+    # plugin_json es <plugin>/.claude-plugin/plugin.json
+    return plugin_json.parent.parent / CODEX_MANIFEST
+
+
+def _sync_codex_manifest(plugin_json: Path) -> bool:
+    """Deja el manifiesto de Codex al día con el de Claude; dice si lo cambió."""
+    path = _codex_manifest_path(plugin_json)
+    rendered = _dump(codex_manifest(json.loads(plugin_json.read_text())))
+    if path.exists() and path.read_text() == rendered:
+        return False
+    _atomic_write(path, rendered)
+    return True
+
+
+def _write_version(plugin_json: Path, version: str) -> None:
+    data = json.loads(plugin_json.read_text())
+    data["version"] = version
+    _atomic_write(plugin_json, _dump(data))
+    _sync_codex_manifest(plugin_json)
 
 
 def _locked(method):
@@ -146,8 +217,27 @@ class Market:
              "author": {"name": "cortex"}}, indent=2) + "\n")
         self._skills_dir(USER).mkdir(parents=True, exist_ok=True)
         (self._skills_dir(USER) / ".gitkeep").touch()
+        self._ensure_codex()
         commit_all(self.repo, "chore: marketplace inicial")
         return True
+
+    def _ensure_codex(self) -> bool:
+        """Agrega lo que Codex necesita a un marketplace (nuevo o sembrado antes de Codex).
+
+        Idempotente: no toca nada si ya está al día. No sube versiones: el manifiesto de
+        Codex copia la del de Claude, que es la única fuente.
+        """
+        changed = False
+        path = self.repo / CODEX_MARKETPLACE_PATH
+        rendered = _dump(CODEX_MARKETPLACE)
+        if not path.exists() or path.read_text() != rendered:
+            _atomic_write(path, rendered)
+            changed = True
+        for plugin_dir in (self.base_dir, self.user_dir):
+            plugin_json = plugin_dir / ".claude-plugin" / "plugin.json"
+            if plugin_json.exists():
+                changed = _sync_codex_manifest(plugin_json) or changed
+        return changed
 
     @_locked
     def sync_base(self, assets_plugin: Path, base_url: str) -> bool:
@@ -179,6 +269,9 @@ class Market:
             if not changed:
                 bump_patch(plugin_json)
             changed = True
+
+        # instancias sembradas antes de Codex: entra en el mismo commit
+        changed = self._ensure_codex() or changed
 
         if changed:
             commit_all(self.repo, f"chore: plugin cortex {_read_version(plugin_json)}")

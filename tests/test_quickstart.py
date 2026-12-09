@@ -69,3 +69,24 @@ def test_ui_login_works_with_generated_password(ready, capsys, monkeypatch):
     client = TestClient(create_app(), follow_redirects=False)
     r = client.post("/setup/login", data={"password": out["admin_password"]})
     assert r.status_code == 303
+
+
+def test_codex_agent_prints_codex_blocks(ready, capsys, monkeypatch):
+    import tomllib
+    monkeypatch.setattr(quickstart.services, "restart", lambda name: None)
+    _, claude = run(capsys)
+    code, out = run(capsys, "--agent", "codex")
+    assert code == 0
+    assert out["agent"] == "codex" and "settings" not in out
+    toml = tomllib.loads(out["config_toml"])
+    assert toml["mcp_servers"]["cortex"]["bearer_token_env_var"] == "CORTEX_MCP_TOKEN"
+    assert toml["mcp_servers"]["cortex"]["url"] == "http://localhost:8700/mcp"
+    assert out["env"]["CORTEX_MCP_TOKEN"] == claude["settings"]["env"]["CORTEX_MCP_TOKEN"]
+    assert out["marketplace_url"] == claude["settings"]["extraKnownMarketplaces"]["cortex"]["source"]["url"]
+    assert "<!-- cortex:start -->" in out["agents_md"]
+
+
+def test_rejects_unknown_agent(ready, capsys):
+    import pytest
+    with pytest.raises(SystemExit):
+        quickstart.main(["--agent", "gemini"])

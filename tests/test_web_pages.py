@@ -47,6 +47,15 @@ def test_connect_shows_tokens_and_settings(admin):
     page = admin.get("/setup/connect").text
     assert tokens["CORTEX_MCP_TOKEN"] in page and tokens["CORTEX_PLUGINS_TOKEN"] in page
     assert f"https://cortex:{tokens['CORTEX_PLUGINS_TOKEN']}@cortex.example/plugins.git" in page
+    assert 'id="claude"' in page and 'id="codex"' in page
+    from cortex.clients import codex_client
+    import html
+    codex = codex_client("https://cortex.example", tokens["CORTEX_MCP_TOKEN"],
+                         tokens["CORTEX_PLUGINS_TOKEN"])
+    text = html.unescape(page)
+    for block in (codex["config_toml"], codex["marketplace_command"], codex["agents_md"],
+                  codex["env_instructions"]["macos"], codex["env_instructions"]["windows"]):
+        assert block in text
     admin.post("/setup/connect")
     assert LocalBackend(paths.secrets_file()).get_all()["CORTEX_MCP_TOKEN"] != tokens["CORTEX_MCP_TOKEN"]
 
