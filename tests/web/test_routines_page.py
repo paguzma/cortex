@@ -23,8 +23,8 @@ def test_edit_routine_rewrites_crontab(admin):
                                                    "model": "claude-opus-5-5", "apply": "on"})
     assert r.status_code == 200 and "Saved" in r.text
     settings = config.load()["routines"]["clean"]
-    assert settings == {"enabled": True, "schedule": "15 3 * * *", "model": "claude-opus-5-5",
-                        "apply": True}
+    assert settings == {"enabled": True, "schedule": "15 3 * * *", "agent": "",
+                        "model": "claude-opus-5-5", "apply": True}
     crontab = (paths.state_dir() / "routines" / "crontab").read_text()
     assert "15 3 * * * /usr/local/bin/cortex-routine clean" in crontab
     admin.post("/setup/routines/clean", data={"schedule": "15 3 * * *"})

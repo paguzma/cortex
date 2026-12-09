@@ -47,17 +47,10 @@ def test_empty_routine_values_inherit():
     assert names(resolve(c, "consolidate")) == ("codex", "gpt-x")
 
 
-def test_legacy_claude_model_is_used_without_agent_section():
+def test_old_claude_section_is_ignored_here():
+    # La migración vive en config.load(); resolve ya no lee el formato viejo.
     c = cfg(legacy={"model": "claude-opus-5-5", "token_loaded_at": None})
-    assert names(resolve(c, "consolidate")) == ("claude", "claude-opus-5-5")
-    c["routines"]["consolidate"]["model"] = "sonnet"
-    assert names(resolve(c, "consolidate")) == ("claude", "sonnet")
-    # con sección «agent», el formato viejo ya no cuenta
-    c = cfg(agent={"name": "claude"}, legacy={"model": "viejo"})
     assert names(resolve(c, "consolidate")) == ("claude", "opus")
-
-
-def test_legacy_model_never_leaks_into_codex():
     c = cfg(routine={"agent": "codex"}, legacy={"model": "claude-opus-5-5"})
     assert names(resolve(c, "consolidate")) == ("codex", "gpt-6.2-astra")
 

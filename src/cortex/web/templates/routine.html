@@ -13,7 +13,7 @@
   <p class="hint">Five fields: minute hour day month weekday. <code>30 4 * * *</code> is 04:30 every day.</p>
   {% if needs_claude %}
   <label for="model">Model</label>
-  <input id="model" name="model" value="{{ row.settings.model }}" placeholder="inherits {{ cfg.claude.model }}">
+  <input id="model" name="model" value="{{ row.settings.model }}" placeholder="inherits {{ cfg.agent.models.claude }}">
   <p class="hint">Leave empty to use the global model. Use the most capable one you have.</p>
   {% endif %}
   {% if row.name == 'clean' %}

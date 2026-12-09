@@ -41,9 +41,13 @@ def main() -> int:
                       paths.data_dir() / "archive"):
         directory.mkdir(parents=True, exist_ok=True)
 
+    pending = config.needs_save()
     cfg = config.load()
     if not cfg["session_key"]:
         cfg["session_key"] = auth.new_token()
+        pending = True
+    if pending:
+        # Persiste la migración y installed_at una sola vez.
         config.save(cfg)
 
     local = LocalBackend(paths.secrets_file())

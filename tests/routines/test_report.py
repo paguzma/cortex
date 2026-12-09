@@ -62,3 +62,11 @@ def test_failed_alert_keeps_report(data, capsys):
     report.write_report("clean", Result("fail", "mal"), cfg, http=http)
     assert report.read_report("clean")["status"] == "fail"
     assert "alert failed" in capsys.readouterr().out
+
+
+def test_catch_up_flag_is_optional(data):
+    cfg = config.load()
+    assert "catch_up" not in report.write_report("snapshot", Result("ok", "x"), cfg)
+    report.write_report("snapshot", Result("ok", "y"), cfg, catch_up=True)
+    assert report.read_report("snapshot")["catch_up"] is True
+    assert report.read_history("snapshot")[0]["catch_up"] is True

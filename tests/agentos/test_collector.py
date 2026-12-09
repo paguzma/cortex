@@ -149,3 +149,30 @@ def test_routine_with_invalid_schedule_is_not_shown_ready(ready):
     assert items["snapshot"]["state"] == "invalid-schedule"
     assert items["snapshot"]["healthy"] is False
     assert state["status"]["routines_ok"] == 2
+
+
+def test_routine_late_flag(ready):
+    cfg = config.load()
+    cfg["installed_at"] = "2020-01-01T00:00:00+00:00"
+    config.save(cfg)
+    state = collector.collect()
+    items = {i["name"]: i for i in state["routines"]["items"]}
+    # snapshot (sin credencial) nunca corrió desde la instalación: atrasada; las de modelo no
+    # tienen credencial, así que no cuentan
+    assert items["snapshot"]["late"] is True
+    assert items["consolidate"]["late"] is False and items["clean"]["late"] is False
+    report.write_report("snapshot", Result("ok", "committed", ""), cfg)
+    items = {i["name"]: i for i in collector.collect()["routines"]["items"]}
+    assert items["snapshot"]["late"] is False
+
+
+def test_routine_running_is_not_late(ready):
+    import os
+    from cortex.routines import runner
+    cfg = config.load()
+    cfg["installed_at"] = "2020-01-01T00:00:00+00:00"
+    config.save(cfg)
+    runner.running_file().write_text(json.dumps({"routine": "snapshot", "pid": os.getpid(),
+                                                 "since": datetime.now().astimezone().isoformat()}))
+    items = {i["name"]: i for i in collector.collect()["routines"]["items"]}
+    assert items["snapshot"]["late"] is False

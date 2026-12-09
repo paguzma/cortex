@@ -24,11 +24,8 @@ def global_driver(cfg: dict) -> Driver:
 def model_for(cfg: dict, driver: Driver) -> str:
     """El modelo global de un agente: el de la config, o su default."""
     agent = _section(cfg, "agent")
-    model = _section(agent, "models").get(driver.name)
-    # Config de antes de los agentes: {"claude": {"model": ...}} sin sección «agent».
-    if not model and "agent" not in cfg and driver.name == "claude":
-        model = _section(cfg, "claude").get("model")
-    return model or driver.default_model
+    # config.load() ya migró el formato viejo {"claude": {...}} a «agent».
+    return _section(agent, "models").get(driver.name) or driver.default_model
 
 
 def resolve(cfg: dict, routine: str | None) -> tuple[Driver, str]:

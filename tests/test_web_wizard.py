@@ -42,13 +42,14 @@ def test_step_claude_saves_token_and_date(admin):
     r = admin.post("/setup/wizard/3", data={"model": "", "kind": "oauth", "value": "tok"})
     assert r.headers["location"] == "/setup/wizard/4"
     cfg = config.load()
-    assert cfg["claude"]["model"] == "opus" and cfg["claude"]["token_loaded_at"]
+    assert cfg["agent"]["models"]["claude"] == "opus" and cfg["agent"]["claude_token_loaded_at"]
+    assert "claude" not in cfg
     secrets = LocalBackend(paths.secrets_file()).get_all()
     assert secrets["CLAUDE_CODE_OAUTH_TOKEN"] == "tok"
     admin.post("/setup/wizard/3", data={"model": "claude-opus-5-5", "kind": "api", "value": "key"})
     secrets = LocalBackend(paths.secrets_file()).get_all()
     assert "CLAUDE_CODE_OAUTH_TOKEN" not in secrets and secrets["ANTHROPIC_API_KEY"] == "key"
-    assert config.load()["claude"]["token_loaded_at"] is None
+    assert config.load()["agent"]["claude_token_loaded_at"] is None
     page = admin.get("/setup/wizard/3").text
     assert 'value="key"' not in page
 

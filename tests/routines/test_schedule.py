@@ -44,3 +44,12 @@ def test_invalid_saved_schedule_is_left_out_and_logged(data, capsys):
     assert "routine snapshot not scheduled: invalid schedule '*/60 * * * *'" in capsys.readouterr().err
     cfg["routines"]["snapshot"]["enabled"] = False
     assert "snapshot" not in render_crontab(cfg)
+
+
+def test_crontab_always_has_the_catch_up_line(data):
+    cfg = config.load()
+    assert "*/15 * * * * /usr/local/bin/cortex-routine --catch-up" in render_crontab(cfg)
+    for routine in cfg["routines"].values():
+        routine["enabled"] = False
+    text = render_crontab(cfg)
+    assert text.splitlines()[1:] == ["*/15 * * * * /usr/local/bin/cortex-routine --catch-up"]

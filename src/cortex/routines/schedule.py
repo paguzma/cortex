@@ -12,6 +12,7 @@ from .. import paths
 RANGES = [(0, 59), (0, 23), (1, 31), (1, 12), (0, 6)]
 ITEM_RE = re.compile(r"^(\*|(\d+)(?:-(\d+))?)(?:/(\d+))?$")
 RUNNER = "/usr/local/bin/cortex-routine"
+CATCH_UP_SCHEDULE = "*/15 * * * *"
 
 
 def _valid_item(item: str, lo: int, hi: int) -> bool:
@@ -60,6 +61,8 @@ def render_crontab(cfg: dict) -> str:
                   file=sys.stderr, flush=True)
         elif routine["enabled"]:
             lines.append(f"{routine['schedule'].strip()} {RUNNER} {name}")
+    # Recupera lo que se perdió con el contenedor apagado; sin rutinas atrasadas no hace nada.
+    lines.append(f"{CATCH_UP_SCHEDULE} {RUNNER} --catch-up")
     return "\n".join(lines) + "\n"
 
 

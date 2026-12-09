@@ -43,7 +43,7 @@
   <p class="lead">Optional. cortex runs the Claude Code CLI only for its maintenance routines (nightly consolidation and cleanup). Without a credential everything else works and those routines stay off.</p>
   <p class="hint">Usage is billed to your own account: your subscription with a token from <code>claude setup-token</code> (valid about a year), or your API billing with an API key.</p>
   <label for="model">Model for routines</label>
-  <input id="model" name="model" value="{{ cfg.claude.model }}">
+  <input id="model" name="model" value="{{ cfg.agent.models.claude }}">
   <p class="hint">Use the most capable model you have. These routines rewrite your memory and a weak model degrades it. The default alias <code>opus</code> follows the latest Opus.</p>
   {% if cfg.secrets_backend == 'local' %}
     <fieldset>

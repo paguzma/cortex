@@ -233,7 +233,7 @@ async def step_claude(request: Request, form) -> Response:
     if action == "skip":
         return go("/setup/wizard/4")
     cfg = config.load()
-    cfg["claude"]["model"] = field(form, "model") or "opus"
+    cfg["agent"]["models"]["claude"] = field(form, "model") or "opus"
     value = field(form, "value")
     if cfg["secrets_backend"] == "local" and value:
         kind = field(form, "kind", "oauth")
@@ -242,7 +242,7 @@ async def step_claude(request: Request, form) -> Response:
         loc = local()
         loc.set(key, value)
         loc.delete(other)
-        cfg["claude"]["token_loaded_at"] = date.today().isoformat() if kind == "oauth" else None
+        cfg["agent"]["claude_token_loaded_at"] = date.today().isoformat() if kind == "oauth" else None
     config.save(cfg)
     if action == "test":
         try:
@@ -250,7 +250,8 @@ async def step_claude(request: Request, form) -> Response:
         except Exception as exc:
             return render_step(request, 3, ok=False,
                                msg=f"Could not read the secrets ({type(exc).__name__})")
-        ok, detail = await asyncio.to_thread(checks.check_claude, env, cfg["claude"]["model"])
+        ok, detail = await asyncio.to_thread(checks.check_claude, env,
+                                           cfg["agent"]["models"]["claude"])
         return render_step(request, 3, ok=ok, msg=detail)
     return go("/setup/wizard/4")
 

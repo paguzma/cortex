@@ -57,7 +57,7 @@ def failed_routines(reports: dict[str, dict | None]) -> list[dict]:
 
 def token_expiry(cfg: dict, today: date) -> list[dict]:
     """El token de Claude vence a los 365 días de cargado: avisa 30 días antes (o ya vencido)."""
-    loaded = (cfg.get("claude") or {}).get("token_loaded_at")
+    loaded = (cfg.get("agent") or {}).get("claude_token_loaded_at")
     if not loaded:
         return []
     try:

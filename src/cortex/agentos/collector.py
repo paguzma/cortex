@@ -125,6 +125,17 @@ def routine_snapshot(cfg: dict) -> dict:
     names = list(runner.ROUTINES)
     reports = {n: report.read_report(n) for n in names}
     histories = {n: report.read_history(n) for n in names}
+    try:
+        current = runner.current_run()
+    except Exception:  # noqa: BLE001
+        current = None
+    try:
+        # Atrasada: lista pero se perdió su última hora; la que está corriendo no cuenta.
+        late = {n for n, _ in runner.missed(cfg, datetime.now().astimezone(), env=env)}
+    except Exception:  # noqa: BLE001
+        late = set()
+    if current:
+        late.discard(current.get("routine"))
     items = []
     for n in names:
         rcfg = cfg.get("routines", {}).get(n, {})
@@ -137,13 +148,9 @@ def routine_snapshot(cfg: dict) -> dict:
                       "state": state, "needs_claude": runner.ROUTINES[n].needs_claude,
                       "last_ts": (rep or {}).get("ts"), "last_status": (rep or {}).get("status"),
                       "summary": (rep or {}).get("summary") or "",
-                      "ok": routines_view.is_ok(rep),
+                      "ok": routines_view.is_ok(rep), "late": n in late,
                       # fuera del crontab no corre sola: es un problema aunque la última corrida saliera bien
                       "healthy": routines_view.healthy(rep) and state != "invalid-schedule"})
-    try:
-        current = runner.current_run()
-    except Exception:  # noqa: BLE001
-        current = None
     return {"names": names, "reports": reports, "histories": histories, "items": items,
             "current": current}
 

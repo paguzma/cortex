@@ -48,13 +48,16 @@ def _alert(cfg: dict, report: dict, http: httpx.Client | None) -> str | None:
 
 
 def write_report(name: str, result: Result, cfg: dict, now: datetime | None = None,
-                 http: httpx.Client | None = None) -> dict:
+                 http: httpx.Client | None = None, catch_up: bool = False) -> dict:
     detail = result.detail
     if len(detail) > MAX_DETAIL:
         detail = detail[:MAX_DETAIL] + "\n[… cut at 20 KB]"
     report = {"routine": name,
               "ts": (now or datetime.now().astimezone()).isoformat(timespec="seconds"),
               "status": result.status, "summary": result.summary, "detail": detail}
+    if catch_up:
+        # Campo opcional: las lecturas viejas lo ignoran.
+        report["catch_up"] = True
     directory = reports_dir()
     _atomic_write(directory / f"{name}.json", json.dumps(report, ensure_ascii=False))
     history = directory / "history" / f"{name}.jsonl"

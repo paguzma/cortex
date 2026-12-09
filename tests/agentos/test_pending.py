@@ -32,7 +32,7 @@ def test_failed_routines():
 
 def test_token_expiry_window():
     today = date(2026, 10, 8)
-    cfg = lambda loaded: {"claude": {"token_loaded_at": loaded}}  # noqa: E731
+    cfg = lambda loaded: {"agent": {"claude_token_loaded_at": loaded}}  # noqa: E731
     assert pending.token_expiry(cfg(None), today) == []
     assert pending.token_expiry(cfg("2026-01-01"), today) == []             # vence 2027-01-01: lejos
     soon = pending.token_expiry(cfg("2025-10-20"), today)                   # vence 2026-10-20
@@ -43,7 +43,7 @@ def test_token_expiry_window():
 
 def test_collect_sorts_counts_and_keeps_the_domain_hook_empty():
     out = pending.collect(TEXTS, {"clean": {"status": "fail", "summary": "x", "ts": "2026-08-01T00:00:00+00:00"}},
-                          {"claude": {"token_loaded_at": None}}, date(2026, 10, 8))
+                          {"agent": {"claude_token_loaded_at": None}}, date(2026, 10, 8))
     assert [i["kind"] for i in out["items"]] == ["routine", "vault", "vault", "vault"]
     assert out["items"][-1]["date"] is None                                 # sin fecha al final
     assert out["counts"] == {"vault": 3, "routine": 1, "token": 0, "review": 0}
@@ -59,7 +59,7 @@ def test_a_broken_source_is_named_not_zeroed():
 def test_domain_proposals_pass_through():
     from datetime import date
     from cortex.agentos import pending
-    out = pending.collect({}, {}, {"claude": {"token_loaded_at": None}}, date(2026, 10, 8),
+    out = pending.collect({}, {}, {"agent": {"claude_token_loaded_at": None}}, date(2026, 10, 8),
                           [{"id": "new:casa", "kind": "new", "text": "New domain «casa»", "ts": "x"}])
     assert out["domain_proposals"] == [{"id": "new:casa", "kind": "new", "text": "New domain «casa»"}]
 
@@ -99,7 +99,7 @@ def test_review_is_quiet_for_a_fresh_vault():
 
 
 def test_collect_counts_review_items_and_isolates_its_failure():
-    out = pending.collect({}, {}, {"claude": {"token_loaded_at": None}}, date(2026, 10, 22), review=REVIEW)
+    out = pending.collect({}, {}, {"agent": {"claude_token_loaded_at": None}}, date(2026, 10, 22), review=REVIEW)
     assert out["counts"]["review"] == 4
     broken = pending.collect({}, {}, {}, date(2026, 10, 22), review={"x.md": "not a tuple"})
     assert broken["failures"] == ["review"] and broken["counts"]["review"] is None
@@ -107,6 +107,6 @@ def test_collect_counts_review_items_and_isolates_its_failure():
 
 def test_review_items_go_after_what_really_waits_on_the_owner():
     # Los «por revisar» suelen ser viejos: ordenados por fecha taparían los pendientes reales.
-    out = pending.collect(TEXTS, {}, {"claude": {"token_loaded_at": None}}, date(2026, 10, 22), review=REVIEW)
+    out = pending.collect(TEXTS, {}, {"agent": {"claude_token_loaded_at": None}}, date(2026, 10, 22), review=REVIEW)
     kinds = [i["kind"] for i in out["items"]]
     assert kinds.index("review") > max(i for i, k in enumerate(kinds) if k != "review")

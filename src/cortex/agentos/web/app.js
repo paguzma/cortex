@@ -187,7 +187,7 @@ function paintRight(d) {
     const label = STATE_LABEL[i.state] ?? i.state;
     return `<div class="routine" data-routine="${esc(i.name)}">
       <i class="dot ${bad ? 'bad' : off ? 'off' : ''} ${running ? 'running' : ''}"></i>
-      <span class="name" title="${esc(i.schedule || '')}">${esc(i.name)}${i.needs_claude ? ' <span class="tag">$</span>' : ''}${running ? ' <span class="tag warn">running</span>' : ''}${label ? ` <span class="tag">${esc(label)}</span>` : ''}</span>
+      <span class="name" title="${esc(i.schedule || '')}">${esc(i.name)}${i.needs_claude ? ' <span class="tag">$</span>' : ''}${running ? ' <span class="tag warn">running</span>' : ''}${label ? ` <span class="tag">${esc(label)}</span>` : ''}${i.late ? ' <span class="tag warn">late</span>' : ''}</span>
       <span class="when ${bad ? 'bad' : ''}">${i.last_ts ? age(i.last_ts) : 'never ran'}</span>
       ${logLine(LOGS.get(i.name))}
     </div>`;
@@ -1150,7 +1150,7 @@ function choose(id, fly = false) {
   }
   if (n.kind === 'routine' && n.info) {
     const d = n.info, lg = (DATA?.logs?.items || []).find((l) => l.routine === d.name);
-    extra = `<div class="meta">${esc(d.schedule || 'no schedule')} · ${d.state === 'ready' ? 'ready' : esc(STATE_LABEL[d.state] || d.state)} · ${d.last_ts ? `last run ${d.ok ? 'ok' : 'failed'} ${age(d.last_ts)}` : 'never ran'}${d.needs_claude ? ' · uses a model' : ''}</div>
+    extra = `<div class="meta">${esc(d.schedule || 'no schedule')} · ${d.state === 'ready' ? 'ready' : esc(STATE_LABEL[d.state] || d.state)}${d.late ? ' · late' : ''} · ${d.last_ts ? `last run ${d.ok ? 'ok' : 'failed'} ${age(d.last_ts)}` : 'never ran'}${d.needs_claude ? ' · uses a model' : ''}</div>
              ${lg?.summary ? `<p class="${lg.ok === false ? 'note-warn' : ''}">${esc(lg.summary)}</p>` : ''}` + extra;
   }
   t.innerHTML = `
