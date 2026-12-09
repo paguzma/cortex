@@ -112,7 +112,7 @@ def check_routines(ui: httpx.Client) -> None:
     assert "/usr/local/bin/cortex-routine snapshot" in crontab
 
     page = ui.get("/setup/routines").text
-    assert page.count("off (no credential)") == 2
+    assert page.count("off (no Claude credential)") == 2
 
     # «Run now» desde la UI: la nota escrita por MCP queda commiteada en el vault.
     ui.post("/setup/routines/snapshot/run")
