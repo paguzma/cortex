@@ -6,7 +6,6 @@ from ..domains import consolidate_pass
 from . import structure
 from .base import Context, Result
 
-ALLOWED_TOOLS = ("Read", "Glob", "Grep", "mcp__cortex")
 TIMEOUT = 3600
 # Cuántas violaciones ve el agente: con miles, el prompt crece sin límite y el agente
 # no las arregla todas en una noche de todos modos.
@@ -23,8 +22,8 @@ def prompt(ctx: Context) -> str:
 
 def run(ctx: Context) -> Result:
     started = time.monotonic()
-    rc, output = ctx.claude(prompt(ctx), model=ctx.model, env=ctx.env, cwd=ctx.vault,
-                            allowed_tools=ALLOWED_TOOLS, mcp=True, timeout=TIMEOUT)
+    # Modo mcp: el agente ve el vault solo por la lista blanca del MCP, sin archivos ni shell.
+    rc, output = ctx.agent(prompt(ctx), "mcp", TIMEOUT)
     seconds = int(time.monotonic() - started)
     if rc != 0 or not output.strip():
         return Result("fail", f"the agent failed (exit {rc}) · {seconds}s", output[-8000:])

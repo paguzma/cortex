@@ -79,7 +79,7 @@ def test_the_consolidating_agent_does_not_get_pointed_at_secrets(tmp_path):
     (tmp_path / "INDEX.md").write_text("# INDEX\n")
     (tmp_path / "vault42").mkdir()
     (tmp_path / "vault42/x.md").write_text(f"{JWT}\n")
-    ctx = Context(cfg={}, env={}, vault=tmp_path, archive=tmp_path / "a", state=tmp_path / "s", model="m")
+    ctx = Context(cfg={}, env={}, vault=tmp_path, archive=tmp_path / "a", state=tmp_path / "s")
     assert "vault42/x.md" not in consolidate.prompt(ctx)
     assert "vault42/x.md" in structure.render(tmp_path, [])
 

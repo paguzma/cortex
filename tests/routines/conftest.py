@@ -16,4 +16,4 @@ def ctx(data):
     state = paths.state_dir() / "routines" / "test"
     state.mkdir(parents=True)
     return Context(cfg=config.load(), env={}, vault=vault, archive=paths.data_dir() / "archive",
-                   state=state, model="opus", claude=None)
+                   state=state, agent=None, agent_label="Claude · opus")

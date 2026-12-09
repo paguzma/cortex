@@ -62,7 +62,8 @@ def test_connect_shows_tokens_and_settings(admin):
 
 def test_health_page(admin):
     page = admin.get("/setup/health").text
-    for part in ("MCP", "Vault", "Marketplace", "Secrets", "Claude", "Remote backup"):
+    # Sin credencial, la fila de agentes es una sola «Agent» apagada.
+    for part in ("MCP", "Vault", "Marketplace", "Secrets", "Agent", "Remote backup"):
         assert part in page
 
 

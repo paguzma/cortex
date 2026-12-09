@@ -1,4 +1,4 @@
-"""Pruebas de model.py. Nunca llaman al CLI real: ctx.claude es un falso."""
+"""Pruebas de model.py. Nunca llaman al CLI real: ctx.agent es un falso."""
 import pytest
 
 from cortex.routines.clean import model, validate
@@ -10,29 +10,22 @@ class Recorder:
     def __init__(self, rc=0, output="<nota>\nhola\n</nota>"):
         self.rc, self.output, self.calls = rc, output, []
 
-    def __call__(self, prompt, **kw):
-        self.calls.append({"prompt": prompt, **kw})
+    def __call__(self, prompt, mode, timeout):
+        self.calls.append({"prompt": prompt, "mode": mode, "timeout": timeout})
         return self.rc, self.output
 
 
-def ctx_with(tmp_path, claude):
-    return make_ctx(tmp_path / "vault", tmp_path / "archive", tmp_path / "state", claude, model="claude-x")
+def ctx_with(tmp_path, agent):
+    return make_ctx(tmp_path / "vault", tmp_path / "archive", tmp_path / "state", agent)
 
 
-def test_call_goes_through_ctx_claude_without_tools_or_mcp(tmp_path):
+def test_call_goes_through_ctx_agent_in_text_mode(tmp_path):
     rec = Recorder()
     ctx = ctx_with(tmp_path, rec)
     out = model.call(ctx, "el prompt")
     assert model.extract(out, "nota") == "hola"
     [c] = rec.calls
-    assert c["prompt"] == "el prompt"
-    assert c["model"] == "claude-x"
-    assert c["env"] == ctx.env
-    assert c["cwd"] == tmp_path / "state" / "cwd"
-    assert c["cwd"].is_dir()                     # se crea
-    assert c["allowed_tools"] == ()
-    assert c["mcp"] is False
-    assert c["timeout"] == model.TIMEOUT
+    assert c == {"prompt": "el prompt", "mode": "text", "timeout": model.TIMEOUT}
 
 
 def test_nonzero_exit_is_a_failure(tmp_path):

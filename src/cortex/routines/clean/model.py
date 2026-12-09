@@ -1,8 +1,8 @@
 """model.py — todo lo que habla con el modelo.
 
-La llamada pasa por ctx.claude (la única puerta al CLI), sin herramientas y sin MCP:
-el modelo solo lee el prompt y devuelve texto. Qué credencial paga lo decide cada
-usuario en la configuración del producto, no esta rutina."""
+La llamada pasa por ctx.agent en modo text (sin herramientas y sin MCP, en una carpeta
+vacía que pone el driver): el modelo solo lee el prompt y devuelve texto. Qué agente y qué
+credencial pagan lo decide cada usuario en la configuración del producto, no esta rutina."""
 from __future__ import annotations
 
 import re
@@ -14,19 +14,11 @@ RX_LINE = re.compile(r"^(\s*(?:- )?)(.*)$")
 TIMEOUT = 900
 
 
-def cwd_for(ctx: Context):
-    """Carpeta de trabajo del modelo: vacía y propia, fuera del vault."""
-    cwd = ctx.state / "cwd"
-    cwd.mkdir(parents=True, exist_ok=True)
-    return cwd
-
-
 def call(ctx: Context, prompt: str, timeout: int = TIMEOUT) -> str:
     """Una llamada al modelo. Un código de salida distinto de cero es una falla (RuntimeError)."""
-    rc, output = ctx.claude(prompt, model=ctx.model, env=ctx.env, cwd=cwd_for(ctx),
-                            allowed_tools=(), mcp=False, timeout=timeout)
+    rc, output = ctx.agent(prompt, "text", timeout)
     if rc != 0:
-        raise RuntimeError(f"claude exited with {rc}: {(output or '')[-300:]}")
+        raise RuntimeError(f"the agent exited with {rc}: {(output or '')[-300:]}")
     return output or ""
 
 

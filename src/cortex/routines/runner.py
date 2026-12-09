@@ -2,6 +2,7 @@
 import fcntl
 import json
 import os
+import subprocess
 import sys
 import traceback
 from dataclasses import dataclass
@@ -9,11 +10,11 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Callable
 
-from .. import checks, config, paths
+from .. import agents, config, paths
+from ..agents.base import known_failure
 from ..secrets import resolve_env
 from . import consolidate, report, snapshot
 from .base import Context, Result
-from .claude import run_claude
 from .schedule import validate_schedule
 
 
@@ -25,7 +26,12 @@ def _clean(ctx: Context) -> Result:
 @dataclass(frozen=True)
 class Spec:
     run: Callable[[Context], Result]
-    needs_claude: bool
+    needs_agent: bool
+
+    @property
+    def needs_claude(self) -> bool:
+        """Compatibilidad: web/ y agentos/ aún leen el nombre viejo."""
+        return self.needs_agent
 
 
 ROUTINES: dict[str, Spec] = {
@@ -36,13 +42,15 @@ ROUTINES: dict[str, Spec] = {
 
 
 def effective_model(cfg: dict, name: str) -> str:
-    return cfg["routines"][name].get("model") or cfg["claude"]["model"] or "opus"
+    """Compatibilidad para web/: el modelo efectivo sale de agents.resolve."""
+    return agents.resolve(cfg, name)[1]
 
 
 def routine_state(name: str, cfg: dict, env: dict) -> str:
     if not cfg["routines"][name]["enabled"]:
         return "disabled"
-    if ROUTINES[name].needs_claude and not checks.claude_credential(env):
+    # La credencial que cuenta es la del agente efectivo de ESTA rutina.
+    if ROUTINES[name].needs_agent and not agents.resolve(cfg, name)[0].credential(env):
         return "no-credential"
     return "ready"
 
@@ -78,12 +86,26 @@ def current_run() -> dict | None:
     return data
 
 
-def _execute(name: str, cfg: dict, claude) -> Result | None:
+def bind_agent(cfg: dict, name: str, env: dict, run=subprocess.run):
+    """ctx.agent de una rutina, ligado a su agente, modelo y secretos; y el motivo conocido
+    (credencial vencida, sandbox caído) si alguna llamada falló por eso, para el resumen."""
+    driver, model = agents.resolve(cfg, name)
+    seen = {"reason": None}
+
+    def agent(prompt: str, mode: agents.Mode, timeout: int = 3600) -> tuple[int, str]:
+        rc, output = driver.run(prompt, mode=mode, model=model, env=env, timeout=timeout, run=run)
+        if rc != 0:
+            seen["reason"] = known_failure(driver, output) or seen["reason"]
+        return rc, output
+    return driver, model, agent, seen
+
+
+def _execute(name: str, cfg: dict, run) -> Result | None:
     spec = ROUTINES[name]
     try:
         env = resolve_env(cfg)
     except Exception as exc:
-        if spec.needs_claude:
+        if spec.needs_agent:
             return Result("fail", f"could not read the secrets ({type(exc).__name__})")
         env = {}
     state = routine_state(name, cfg, env)
@@ -92,13 +114,16 @@ def _execute(name: str, cfg: dict, claude) -> Result | None:
         return None
     own_state = routines_dir() / name
     own_state.mkdir(parents=True, exist_ok=True)
+    driver, model, agent, seen = bind_agent(cfg, name, env, run)
     ctx = Context(cfg=cfg, env=env, vault=paths.vault_dir(), archive=paths.data_dir() / "archive",
-                  state=own_state, model=effective_model(cfg, name), claude=claude)
+                  state=own_state, agent=agent, agent_label=f"{driver.label} · {model}")
     try:
         result = spec.run(ctx)
     except Exception as exc:
         result = Result("fail", f"unexpected error: {type(exc).__name__}: {str(exc)[:120]}",
                         traceback.format_exc())
+    if result.status == "fail" and seen["reason"]:
+        result = Result("fail", f"{seen['reason']} · {result.summary}", result.detail)
     if name != "snapshot":
         try:
             snap = snapshot.snapshot(ctx, f"chore(vault): snapshot after {name} {date.today()}")
@@ -109,7 +134,7 @@ def _execute(name: str, cfg: dict, claude) -> Result | None:
     return result
 
 
-def run_routine(name: str, claude=run_claude) -> dict | None:
+def run_routine(name: str, run=subprocess.run) -> dict | None:
     if name not in ROUTINES:
         raise KeyError(name)
     lock = (routines_dir() / "lock").open("w")
@@ -119,7 +144,7 @@ def run_routine(name: str, claude=run_claude) -> dict | None:
         running_file().write_text(json.dumps(
             {"routine": name, "pid": os.getpid(),
              "since": datetime.now().astimezone().isoformat(timespec="seconds")}))
-        result = _execute(name, cfg, claude)
+        result = _execute(name, cfg, run)
         return None if result is None else report.write_report(name, result, cfg)
     finally:
         running_file().unlink(missing_ok=True)

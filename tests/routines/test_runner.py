@@ -20,8 +20,8 @@ def test_snapshot_runs_and_reports(ready):
     assert runner.current_run() is None
 
 
-def test_claude_routine_without_credential_is_skipped(ready):
-    assert runner.run_routine("consolidate", claude=None) is None
+def test_agent_routine_without_credential_is_skipped(ready):
+    assert runner.run_routine("consolidate", run=None) is None
     assert report.read_report("consolidate") is None
     assert runner.routine_state("consolidate", config.load(), {}) == "no-credential"
 
@@ -38,7 +38,7 @@ def test_routine_runs_then_snapshots(ready, monkeypatch):
     seen = {}
 
     def fake_run(ctx):
-        seen.update(model=ctx.model, env=ctx.env)
+        seen.update(label=ctx.agent_label, env=ctx.env)
         (ctx.vault / "cambio.md").write_text("x")
         return Result("ok", "consolidated")
     monkeypatch.setitem(runner.ROUTINES, "consolidate", runner.Spec(fake_run, True))
@@ -48,7 +48,8 @@ def test_routine_runs_then_snapshots(ready, monkeypatch):
     written = runner.run_routine("consolidate")
     assert written["status"] == "ok"
     assert written["summary"].startswith("consolidated · git: 1 changes")
-    assert seen["model"] == "claude-opus-5-5" and seen["env"]["CLAUDE_CODE_OAUTH_TOKEN"] == "t"
+    assert seen["label"] == "Claude · claude-opus-5-5"
+    assert seen["env"]["CLAUDE_CODE_OAUTH_TOKEN"] == "t"
     assert git(paths.vault_dir(), "log", "-1", "--format=%s").startswith("chore(vault): snapshot after consolidate")
 
 

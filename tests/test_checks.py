@@ -24,15 +24,17 @@ def test_claude_without_credential():
     assert not ok and "credential" in detail
 
 
-def test_claude_ok_passes_model_and_env():
+def test_claude_ok_passes_model_and_env(data):
     run = FakeRun()
     ok, _ = checks.check_claude({"CLAUDE_CODE_OAUTH_TOKEN": "t"}, "opus", run=run)
     args, kwargs = run.calls[0]
-    assert ok and args[-2:] == ["--model", "opus"]
+    assert ok and args[args.index("--model") + 1] == "opus"
+    assert args[args.index("--tools") + 1] == ""          # la prueba corre en modo text
+    assert kwargs["input"] == "Reply with exactly one word: ok"
     assert kwargs["env"]["CLAUDE_CODE_OAUTH_TOKEN"] == "t"
 
 
-def test_claude_failure_and_missing_cli():
+def test_claude_failure_and_missing_cli(data):
     ok, detail = checks.check_claude({"ANTHROPIC_API_KEY": "k"}, "opus",
                                      run=FakeRun(returncode=1, stderr="invalid key"))
     assert not ok and "invalid key" in detail
@@ -82,6 +84,8 @@ def test_health(data):
     assert rows["Vault"]["status"] == "ok"
     assert rows["Marketplace"]["status"] == "fail"
     assert rows["Claude"]["status"] == "ok"
+    assert rows["Claude"]["detail"] == "CLAUDE_CODE_OAUTH_TOKEN, model opus"
+    assert "Codex" not in rows and "Agent" not in rows
     assert rows["Remote backup"]["status"] == "off"
     assert "t" not in rows["Claude"]["detail"].split()
 
@@ -115,5 +119,5 @@ def test_health_ignores_an_invalid_schedule_of_a_routine_off_for_lack_of_credent
     write_crontab(cfg)
     rows = {r["name"]: r for r in checks.health(
         cfg, http=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))))}
-    assert rows["Claude"]["status"] == "off"
+    assert rows["Agent"]["status"] == "off" and "Claude" not in rows
     assert rows["Routines"]["status"] == "ok"

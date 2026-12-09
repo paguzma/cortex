@@ -12,7 +12,7 @@ Dónde vive cada cosa (todo sale del Context):
 - vault: ctx.vault (repo git).
 - historial: ctx.archive, que ES el repo git; lo tachado de una nota va a
   ctx.archive / <ruta relativa de la nota>.
-- propuestas, registro y backoff: bajo ctx.state; el cwd del modelo, ctx.state / "cwd".
+- propuestas, registro y backoff: bajo ctx.state; el cwd del modelo lo pone el driver del agente.
 
 El runner del producto toma un flock global: dos rutinas nunca tocan el vault a la vez."""
 from __future__ import annotations
@@ -283,7 +283,7 @@ class Cleaner:
 
     def detail_of(self, results: list[dict], postponed: list[dict] = (), notices: list[str] = ()) -> str:
         mode = "APPLY" if self.apply else "PROPOSE ONLY (routines.clean.apply is off)"
-        parts = [f"Mode: {mode} · model {self.ctx.model}\n"]
+        parts = [f"Mode: {mode} · {self.ctx.agent_label}\n"]
         parts.append(f"Full proposals: {self.proposals_dir()}")
         parts += list(notices)
         parts += [f"postponed by the valve: {r['path']} — {r['reason']} "

@@ -1,5 +1,5 @@
 """Piezas compartidas por las pruebas de la rutina clean: un vault y un historial en
-tmp_path, un ctx.claude falso y un Context armado a mano. Nunca se llama al CLI real."""
+tmp_path, un ctx.agent falso y un Context armado a mano. Nunca se llama al CLI real."""
 import os
 import signal
 import subprocess
@@ -79,7 +79,7 @@ def commit_old(repo: Path, message: str) -> None:
     git_raw(repo, "commit", "-qm", message, env=old)
 
 
-class FakeClaude:
+class FakeAgent:
     """El «modelo» falso responde según el prompt: ordenar la nota o revisar el vecindario.
 
     `mode`: normal | INVENT (mete una IP) | TOUCH (alguien edita la nota mientras corre) |
@@ -90,9 +90,8 @@ class FakeClaude:
         self.mode = "normal"
         self.calls: list[dict] = []
 
-    def __call__(self, prompt, *, model, env, cwd, allowed_tools=(), mcp=False, timeout=3600):
-        self.calls.append({"prompt": prompt, "model": model, "env": env, "cwd": Path(cwd),
-                           "allowed_tools": allowed_tools, "mcp": mcp, "timeout": timeout})
+    def __call__(self, prompt, mode, timeout=3600):
+        self.calls.append({"prompt": prompt, "mode": mode, "timeout": timeout})
         if self.mode == "FAIL":
             return 3, "boom"
         if "<nota_actual>" in prompt:
@@ -114,11 +113,11 @@ class FakeClaude:
                    % slug)
 
 
-def make_ctx(vault: Path, archive: Path, state: Path, claude, *, apply: bool = False,
-             model: str = "test-model") -> Context:
+def make_ctx(vault: Path, archive: Path, state: Path, agent, *, apply: bool = False,
+             label: str = "Claude · test-model") -> Context:
     cfg = {"routines": {"clean": {"enabled": True, "model": "", "apply": apply}}}
     return Context(cfg=cfg, env={"SOME_SECRET": "x"}, vault=vault, archive=archive, state=state,
-                   model=model, claude=claude)
+                   agent=agent, agent_label=label)
 
 
 @dataclass
@@ -127,11 +126,11 @@ class World:
     vault: Path
     archive: Path
     state: Path
-    claude: FakeClaude
+    agent: FakeAgent
     apply: bool = False
 
     def ctx(self) -> Context:
-        return make_ctx(self.vault, self.archive, self.state, self.claude, apply=self.apply)
+        return make_ctx(self.vault, self.archive, self.state, self.agent, apply=self.apply)
 
     def run(self, **kw) -> Result:
         kw.setdefault("today", TODAY)
@@ -182,4 +181,4 @@ def world(tmp_path) -> World:
         repo.mkdir(exist_ok=True)
         git_raw(repo, "init", "-q", "-b", "main")
     commit_old(vault, "base")
-    return World(root=tmp_path, vault=vault, archive=archive, state=state, claude=FakeClaude(vault))
+    return World(root=tmp_path, vault=vault, archive=archive, state=state, agent=FakeAgent(vault))

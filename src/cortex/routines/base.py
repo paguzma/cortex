@@ -3,6 +3,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from ..agents.base import Mode
+
 STATUSES = ("ok", "fail")
 
 
@@ -24,6 +26,7 @@ class Context:
     vault: Path               # /data/vault
     archive: Path             # /data/archive (repo git del historial de limpiar)
     state: Path               # /data/state/routines/<rutina> (estado propio de la rutina)
-    model: str                # modelo efectivo: el de la rutina o el global
-    claude: Callable[..., tuple[int, str]] = field(repr=False, default=None)
-    # claude(prompt, *, model, env, cwd, allowed_tools=(), mcp=False, timeout=3600) -> (rc, output)
+    # agent(prompt, mode, timeout) -> (rc, output): ya ligado al agente, modelo y secretos
+    # efectivos de la rutina. Las rutinas no saben qué agente corre.
+    agent: Callable[[str, Mode, int], tuple[int, str]] = field(repr=False, default=None)
+    agent_label: str = ""     # «Codex · gpt-6.2-astra», para los reportes

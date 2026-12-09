@@ -5,12 +5,12 @@ from pathlib import Path
 
 import httpx
 
-from . import contract, paths
+from . import agents, contract, paths
+from .agents.claude import CREDENTIAL_KEYS as CLAUDE_KEYS  # noqa: F401 — compatibilidad
 from .gitutil import git
 from .secrets import InfisicalBackend, resolve_env
 
-MCP_INTERNAL = "http://127.0.0.1:8766/mcp"
-CLAUDE_KEYS = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")
+MCP_INTERNAL = agents.MCP_INTERNAL_URL
 
 
 def check_infisical(url: str, client_id: str, client_secret: str, project_id: str,
@@ -27,24 +27,13 @@ def check_infisical(url: str, client_id: str, client_secret: str, project_id: st
     return True, f"connected: {count} secrets visible"
 
 
+# Compatibilidad: la UI de setup aún llama a estas dos; el trabajo lo hace el driver.
 def claude_credential(env: dict) -> str | None:
-    return next((key for key in CLAUDE_KEYS if env.get(key)), None)
+    return agents.DRIVERS["claude"].credential(env)
 
 
 def check_claude(env: dict, model: str, run=subprocess.run) -> tuple[bool, str]:
-    if not claude_credential(env):
-        return False, "no Claude credential configured"
-    try:
-        result = run(["claude", "-p", "Reply with exactly one word: ok", "--model", model],
-                     env={**os.environ, **env}, capture_output=True, text=True, timeout=180)
-    except FileNotFoundError:
-        return False, "the Claude CLI is not installed"
-    except subprocess.TimeoutExpired:
-        return False, "Claude did not answer within 3 minutes"
-    if result.returncode != 0:
-        detail = (result.stderr or result.stdout or "").strip()[:200]
-        return False, f"Claude failed (exit {result.returncode}): {detail}"
-    return True, f"Claude answered using model {model}"
+    return agents.DRIVERS["claude"].check(env, model, run=run)
 
 
 def ensure_deploy_key(key: Path) -> str:
@@ -119,11 +108,15 @@ def health(cfg: dict, http: httpx.Client | None = None) -> list[dict]:
         env = {}
         add("Secrets", "fail", f"backend {cfg['secrets_backend']}: {type(exc).__name__}")
 
-    credential = claude_credential(env)
-    if credential:
-        add("Claude", "ok", f"{credential}, model {cfg['claude']['model']}")
-    else:
-        add("Claude", "off", "no credential: routines that need a model stay off")
+    # Una fila por agente con credencial; sin ninguna, una sola fila «Agent» apagada.
+    connected = 0
+    for driver in agents.DRIVERS.values():
+        credential = driver.credential(env)
+        if credential:
+            connected += 1
+            add(driver.label, "ok", f"{credential}, model {agents.model_for(cfg, driver)}")
+    if not connected:
+        add("Agent", "off", "no credential: routines that need a model stay off")
 
     from .routines import report as routine_report
     from .routines.runner import ROUTINES, scheduled_state

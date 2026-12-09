@@ -49,3 +49,13 @@ def plugins_public_dir() -> Path:
 
 def setup_code_file() -> Path:
     return state_dir() / "setup-code"
+
+
+def codex_home() -> Path:
+    """CODEX_HOME de las rutinas: la sesión de ChatGPT (auth.json) y el config.toml de cortex."""
+    return config_dir() / "codex"
+
+
+def agent_cwd(name: str) -> Path:
+    """Carpeta de trabajo de un agente: siempre vacía, fuera del vault."""
+    return state_dir() / "agents" / name / "cwd"

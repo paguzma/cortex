@@ -7,19 +7,19 @@ from cortex.routines.base import Context
 from .conftest import cluster_of, write_note
 
 
-def make_ctx(vault, claude):
+def make_ctx(vault, agent):
     state = paths.state_dir() / "routines" / "consolidate"
     state.mkdir(parents=True, exist_ok=True)
     return Context(cfg=config.load(), env={}, vault=vault, archive=paths.data_dir() / "archive",
-                   state=state, model="opus", claude=claude)
+                   state=state, agent=agent, agent_label="Claude · opus")
 
 
 def namer(mapping):
-    """Un claude falso que nombra cada grupo según la primera nota que reconoce."""
+    """Un agente falso que nombra cada grupo según la primera nota que reconoce."""
     calls = []
 
-    def claude(prompt, **kwargs):
-        calls.append((prompt, kwargs))
+    def agent(prompt, mode, timeout):
+        calls.append((prompt, {"mode": mode, "timeout": timeout}))
         answer, current = [], None
         for line in prompt.splitlines():
             if line.startswith("## Grupo "):
@@ -30,7 +30,7 @@ def namer(mapping):
                     answer.append({"group": current, "domain": domain})
                     current = None
         return 0, "Listo:\n" + json.dumps(answer)
-    return claude, calls
+    return agent, calls
 
 
 def test_parse_keeps_only_valid_entries():
@@ -60,15 +60,15 @@ def test_store_add_dedup_and_dismiss(data):
 def test_pass_names_groups_and_proposes(data, vault):
     a = cluster_of(vault, "casa", 6)
     b = cluster_of(vault, "plata", 6)
-    claude, calls = namer({"casa-": "hogar", "plata-": "finanzas"})
-    summary, detail = consolidate_pass.run(make_ctx(vault, claude))
+    agent, calls = namer({"casa-": "hogar", "plata-": "finanzas"})
+    summary, detail = consolidate_pass.run(make_ctx(vault, agent))
     assert summary.startswith("domains: 12 notes named · new: finanzas, hogar · 2 proposals")
-    assert calls[0][1]["cwd"].name == "cwd" and "allowed_tools" not in calls[0][1]
+    assert calls[0][1] == {"mode": "text", "timeout": consolidate_pass.TIMEOUT}
     assert assign.current_area((vault / "entities/projects/casa-0.md").read_text()) == "hogar"
     assert {p["id"] for p in store.load()} == {"new:hogar", "new:finanzas"}
     # segunda noche: nada nuevo que nombrar, el modelo ni se llama
-    claude2, calls2 = namer({})
-    assert consolidate_pass.run(make_ctx(vault, claude2))[0] == "domains: nothing new"
+    agent2, calls2 = namer({})
+    assert consolidate_pass.run(make_ctx(vault, agent2))[0] == "domains: nothing new"
     assert calls2 == []
 
 
@@ -77,17 +77,17 @@ def test_pass_never_overwrites_existing_area(data, vault):
     names = [f"casa-x{i}" for i in range(5)]
     for i, n in enumerate(names):
         write_note(vault, "entities/projects", n, [names[(i + 1) % 5], "casa-0", "casa-1"])
-    claude, _ = namer({"casa-x": "otro"})
-    consolidate_pass.run(make_ctx(vault, claude))
+    agent, _ = namer({"casa-x": "otro"})
+    consolidate_pass.run(make_ctx(vault, agent))
     assert assign.current_area((vault / "entities/projects/casa-0.md").read_text()) == "mio"
 
 
 def test_pass_with_bad_model_output_writes_nothing(data, vault):
     cluster_of(vault, "casa", 6)
     before = (vault / "entities/projects/casa-0.md").read_text()
-    summary, _ = consolidate_pass.run(make_ctx(vault, lambda p, **k: (0, "no sé")))
+    summary, _ = consolidate_pass.run(make_ctx(vault, lambda p, mode, timeout: (0, "no sé")))
     assert summary == "domains: the model named no group"
-    summary, _ = consolidate_pass.run(make_ctx(vault, lambda p, **k: (1, "boom")))
+    summary, _ = consolidate_pass.run(make_ctx(vault, lambda p, mode, timeout: (1, "boom")))
     assert summary == "domains: the model failed (exit 1)"
     assert (vault / "entities/projects/casa-0.md").read_text() == before
 
@@ -107,6 +107,6 @@ def test_notes_without_frontmatter_never_reach_the_model(data, vault):
         p = vault / "entities/projects" / f"{n}.md"
         p.write_text(p.read_text().split("---\n", 2)[2])
     assert cluster.groups(vault) == []
-    claude, calls = namer({"suelta-": "hogar"})
-    assert consolidate_pass.run(make_ctx(vault, claude))[0] == "domains: nothing new"
+    agent, calls = namer({"suelta-": "hogar"})
+    assert consolidate_pass.run(make_ctx(vault, agent))[0] == "domains: nothing new"
     assert calls == []

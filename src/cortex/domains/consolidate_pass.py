@@ -24,10 +24,7 @@ def run(ctx: Context) -> tuple[str, str]:
         return "domains: nothing new", ""
     _, notes = cluster.note_graph(ctx.vault)
     before = dict(cluster.domain_counts(ctx.vault))
-    cwd = ctx.state / "cwd"
-    cwd.mkdir(parents=True, exist_ok=True)
-    rc, output = ctx.claude(naming.prompt(groups, notes, before), model=ctx.model, env=ctx.env,
-                            cwd=cwd, timeout=TIMEOUT)
+    rc, output = ctx.agent(naming.prompt(groups, notes, before), "text", TIMEOUT)
     if rc != 0:
         return f"domains: the model failed (exit {rc})", output[-4000:]
     decisions = naming.parse(output, {g.id for g in groups})

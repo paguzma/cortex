@@ -1,4 +1,4 @@
-"""Prueba de integración de la rutina con un vault, un historial y un ctx.claude falsos."""
+"""Prueba de integración de la rutina con un vault, un historial y un ctx.agent falsos."""
 import shutil
 import signal
 
@@ -66,15 +66,13 @@ def test_apply_writes_commits_and_keeps_history(world):
     assert (world.state / "registry.json").exists()
 
 
-def test_model_runs_in_its_own_cwd_without_tools(world):
-    world.run()
-    assert world.claude.calls
-    for c in world.claude.calls:
-        assert c["cwd"] == world.state / "cwd"
-        assert c["allowed_tools"] == () and c["mcp"] is False
-        assert c["model"] == "test-model"
-        assert c["env"] == {"SOME_SECRET": "x"}
-    assert (world.state / "cwd").is_dir()
+def test_model_runs_in_text_mode_without_tools(world):
+    res = world.run()
+    assert world.agent.calls
+    for c in world.agent.calls:
+        assert c["mode"] == "text"
+    assert "Claude · test-model" in res.detail   # el reporte nombra agente y modelo
+    assert not (world.state / "cwd").exists()     # la carpeta del modelo la pone el driver
 
 
 def test_own_commits_do_not_count_as_state_change(world):
@@ -90,7 +88,7 @@ def test_own_commits_do_not_count_as_state_change(world):
 
 def test_validator_rejection_is_not_a_failure_and_writes_nothing(world):
     world.apply = True
-    world.claude.mode = "INVENT"
+    world.agent.mode = "INVENT"
     res = world.run()
     assert res.status == "ok"
     assert "invented data" in res.detail
@@ -114,10 +112,10 @@ def test_failure_while_applying_reports_and_restores(world):
 
 def test_model_failure_is_a_fail_and_writes_nothing(world):
     world.apply = True
-    world.claude.mode = "FAIL"
+    world.agent.mode = "FAIL"
     res = world.run()
     assert res.status == "fail", res
-    assert res.summary.startswith("the model failed: claude exited with 3")
+    assert res.summary.startswith("the model failed: the agent exited with 3")
     assert world.read(GD) == TARGET
     assert not (world.archive / GD).exists()
 
@@ -195,7 +193,7 @@ def test_neighbor_of_both_targets_gets_both_strikes(world):
 
 def test_note_changed_during_the_run_is_skipped(world):
     world.apply = True
-    world.claude.mode = "TOUCH"
+    world.agent.mode = "TOUCH"
     res = world.run()
     assert res.status == "ok", res
     assert res.summary.startswith(f"skipped: {GD} changed during the run"), res.summary
@@ -214,7 +212,7 @@ def test_uncommitted_change_in_target_is_skipped(world):
     assert res.status == "ok", res
     assert res.summary.startswith("nothing to clean"), res.summary
     assert f"{GD} has uncommitted changes" in res.detail
-    assert world.claude.calls == []   # se detecta antes de gastar modelo
+    assert world.agent.calls == []   # se detecta antes de gastar modelo
     assert world.read(GD) == dirty
     assert world.read(UPS) == NEIGHBOR
     assert "chore(clean)" not in world.log(world.vault)
@@ -236,7 +234,7 @@ def test_dirty_history_is_a_failure_without_calling_the_model(world):
     res = world.run()
     assert res.status == "fail", res
     assert res.summary == f"the history has uncommitted changes: {GD}"
-    assert world.claude.calls == []
+    assert world.agent.calls == []
 
 
 def test_dirty_check_parses_the_first_porcelain_line(world):
@@ -249,7 +247,7 @@ def test_dirty_check_parses_the_first_porcelain_line(world):
 
 def test_rejections_saved_even_if_applying_fails(world):
     # objetivo rechazado + vecina aprobada: se intenta aplicar la vecina y el commit falla
-    world.claude.mode = "INVENT"
+    world.agent.mode = "INVENT"
     hook(world.vault)
     world.apply = True
     res = world.run()
@@ -259,7 +257,7 @@ def test_rejections_saved_even_if_applying_fails(world):
 
 
 def test_rejections_saved_even_if_skipped(world):
-    world.claude.mode = "INVENT"
+    world.agent.mode = "INVENT"
     (world.vault / UPS).write_text(NEIGHBOR.replace("UPS.", "UPS. "))   # vecina sucia
     world.apply = True
     res = world.run()
@@ -281,7 +279,7 @@ def test_revert_targets_its_own_commit_even_with_another_on_top(world, fake_chec
 
 def test_rejected_waits_before_coming_back(world):
     world.apply = True
-    world.claude.mode = "INVENT"
+    world.agent.mode = "INVENT"
     assert world.run().status == "ok"
     rejection = world.registry()["rejections"][GD]
     assert rejection["bytes"] == len(TARGET.encode())
@@ -370,7 +368,7 @@ def test_unexpected_error_is_a_failure(world):
 
 def test_sigterm_is_a_failure_and_the_handler_is_restored(world):
     before = signal.getsignal(signal.SIGTERM)
-    world.claude.mode = "SIGTERM"
+    world.agent.mode = "SIGTERM"
     res = world.run()
     assert res.status == "fail", res
     assert "SIGTERM" in res.summary
@@ -388,7 +386,7 @@ def test_sigterm_is_ignored_while_restoring():
 
 def test_model_sees_what_went_to_the_history(world):
     world.run()
-    assert any("<lo_que_salio_al_historial>" in c["prompt"] for c in world.claude.calls)
+    assert any("<lo_que_salio_al_historial>" in c["prompt"] for c in world.agent.calls)
 
 
 def test_proposing_twice_does_not_repeat_the_target(world):
@@ -466,31 +464,31 @@ def test_huge_diff_is_truncated_and_nothing_else_is_lost(world):
 def test_model_failure_puts_the_target_in_backoff(world):
     # Si el modelo se cae (timeout), la misma nota no puede volver primera cada noche.
     world.apply = True
-    world.claude.mode = "FAIL"
+    world.agent.mode = "FAIL"
     assert world.run().status == "fail"
     rejection = world.registry()["rejections"][GD]
     assert rejection["bytes"] == len(TARGET.encode())
     assert "model failed" in rejection["reason"]
-    world.claude.mode = "normal"
-    world.claude.calls.clear()
+    world.agent.mode = "normal"
+    world.agent.calls.clear()
     res = world.run()
-    assert f"=== {GD}" not in res.detail and not world.claude.calls
+    assert f"=== {GD}" not in res.detail and not world.agent.calls
 
 
 def test_model_failure_on_the_second_target_keeps_the_first(world):
     # El trabajo ya aprobado del primer objetivo no se tira porque falle el segundo.
     world.add_second_target()
     world.apply = True
-    normal = world.claude
+    normal = world.agent
 
-    def flaky(prompt, **kw):
+    def flaky(prompt, *args, **kw):
         if "nas-viejo" in prompt:
             normal.calls.append({"prompt": prompt})
             return 124, "Claude did not finish within 900 s"
-        return normal(prompt, **kw)
-    world.claude = flaky
+        return normal(prompt, *args, **kw)
+    world.agent = flaky
     res = clean.run(world.ctx(), today="2026-10-07")
-    world.claude = normal
+    world.agent = normal
     assert res.status == "ok", res
     assert "model failed on 1" in res.summary
     assert "title: gconsole" in world.read(GD)
@@ -506,7 +504,7 @@ def test_neighbor_calls_are_capped(world):
     from .conftest import commit_old
     commit_old(world.vault, "vecinas")
     res = world.run(max_notes=100)
-    neighbor_calls = [c for c in world.claude.calls if "<nota_actual>" not in c["prompt"]]
+    neighbor_calls = [c for c in world.agent.calls if "<nota_actual>" not in c["prompt"]]
     assert len(neighbor_calls) == clean.MAX_NEIGHBORS
     assert "neighbors not checked" in res.detail
 
@@ -521,15 +519,15 @@ def test_failed_target_leaves_no_strikes_on_a_shared_neighbor(world):
         NEIGHBOR.replace("UPS desktop", "zz late").replace("ups-desktop", "zz-late"))
     commit_old(world.vault, "vecinas")
     world.apply = True
-    normal = world.claude
+    normal = world.agent
 
-    def flaky(prompt, **kw):
+    def flaky(prompt, *args, **kw):
         if 'ruta="entities/infra/zz-late.md"' in prompt:
             raise subprocess.TimeoutExpired("claude", 900)
-        return normal(prompt, **kw)
-    world.claude = flaky
+        return normal(prompt, *args, **kw)
+    world.agent = flaky
     res = world.run(max_notes=100)
-    world.claude = normal
+    world.agent = normal
     assert res.status == "ok", res
     assert "model failed on 1" in res.summary
     ups = world.read(UPS)
