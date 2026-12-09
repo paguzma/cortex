@@ -63,6 +63,9 @@ def check(vault: Path) -> list[dict]:
     texts = {stem: f.read_text(errors="ignore") for stem, (f, _) in notes.items()}
     rel = {stem: f.relative_to(vault).as_posix() for stem, (f, _) in notes.items()}
     archived = {f.stem for f in (vault / "_archive").rglob("*.md")} if (vault / "_archive").exists() else set()
+    # Los archivos del núcleo (SCHEMA, AGENTS, INDEX…) no se validan como notas, pero son
+    # destinos válidos de un enlace y sus enlaces cuentan como entrantes.
+    core = {f.stem: f.read_text(errors="ignore") for f in sorted(vault.glob("*.md"))}
 
     for stem, (f, expected) in notes.items():
         text, fm = texts[stem], frontmatter(texts[stem])
@@ -81,12 +84,12 @@ def check(vault: Path) -> list[dict]:
     # Una nota archivada NO es un enlace roto: sigue existiendo fuera de la carpeta viva.
     for stem, text in texts.items():
         for link in sorted({l.strip() for l in WIKILINK.findall(text)}):
-            if link not in notes and link not in archived:
+            if link not in notes and link not in archived and link not in core:
                 flag("broken-link", rel[stem], f"[[{link}]] does not exist")
 
     # Una nota sin enlaces entrantes es una nota que build_context nunca va a encontrar.
     incoming: collections.Counter = collections.Counter()
-    for text in texts.values():
+    for text in [*texts.values(), *core.values()]:
         for link in {l.strip() for l in WIKILINK.findall(text)}:
             incoming[link] += 1
     for stem in notes:

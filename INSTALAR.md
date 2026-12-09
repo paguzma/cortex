@@ -36,6 +36,11 @@ Claude o la app de ChatGPT (Codex).
     en Windows: la variable de usuario; en Linux: el perfil del shell).
 
   No cambies otras configuraciones del sistema.
+- **Carpeta de trabajo.** Es la carpeta `cortex` en Documentos (`~/Documents/cortex`; en
+  Windows, `%USERPROFILE%\Documents\cortex`). Si no estás trabajando ya en ella (la app de
+  Codex, por ejemplo, abre sin elegir carpeta), créala tú y guarda ahí todos los archivos que
+  esta guía nombra «en la carpeta de trabajo». Antes de crear nada, mira si ya existe un
+  `cortex-instalacion.md` ahí: si existe, es una instalación a medias y sigues desde ese avance.
 - Lleva el avance en `cortex-instalacion.md` en la carpeta de trabajo (qué agente eres y qué
   pasos terminaste). Si la persona vuelve después de reiniciar y te dice «continúa», léelo y
   sigue desde ahí.
@@ -214,7 +219,11 @@ Si `py -3 --version` falla, instala Python:
 `winget install -e --id Python.Python.3.12 --accept-package-agreements --accept-source-agreements`
 (momento 1). Si no se puede, sigue igual: la memoria funciona sin el mapa.
 
-### 6. Rutinas con Codex (solo Rama Codex)
+### 6. Rutinas con Codex (solo Rama Codex, obligatorio)
+
+**No lo saltes.** Sin este paso la memoria funciona, pero nadie la ordena de noche. Solo se
+salta si la persona tiene el plan gratis de ChatGPT (punto 1), y en ese caso se anota así en
+`cortex-instalacion.md`.
 
 Las rutinas de mantenimiento nocturno (ordenan y limpian la memoria) corren dentro del
 contenedor con Codex y la cuenta de ChatGPT de la persona. Necesitan **ChatGPT Plus o
@@ -223,9 +232,21 @@ OpenAI, es cargar `CODEX_API_KEY` en la página de administración; cobra por us
 
 1. Pregúntale si su cuenta de ChatGPT es **Plus, Pro, Business o superior**. Si dice que es
    la gratis o no sabe, salta este paso: las rutinas quedan apagadas y se activan después.
-2. Antes del momento 4, pídele que active el inicio de sesión con código: en ChatGPT (la web
-   o la app), su perfil → **Configuración → Seguridad**, y que encienda la opción de iniciar
-   sesión con **código de dispositivo** («device code»). Espera a que te diga que listo.
+2. Antes del momento 4, pídele que active el inicio de sesión con código. **Es en la web de
+   ChatGPT, no en la app de Codex** (la configuración de la app no tiene esa opción). Dáselo
+   así, un paso por línea:
+   1. Abre **https://chatgpt.com** en tu navegador (Chrome, Safari…), con la misma cuenta.
+   2. Abajo a la izquierda, haz clic en **tu nombre**.
+   3. Haz clic en **Configuración** (en inglés, *Settings*).
+   4. En el menú de la izquierda, haz clic en **Seguridad e inicio de sesión** (*Security and
+      login*).
+   5. Baja hasta el final de la página, a la sección **Seguridad de apps** (*App security*).
+   6. Enciende el interruptor **«Activar el inicio de sesión con código de dispositivo para
+      Codex…»** (*Enable device code sign-in for Codex, Excel, PowerPoint, and Word*).
+
+   Si su cuenta es de un espacio de trabajo (Team o Business), esa opción la activa el
+   administrador. Recuérdale que **nunca le pase ese código a nadie**. Espera a que te diga que
+   listo.
 3. Arranca el login dentro del contenedor, en segundo plano:
 
    ```
@@ -254,6 +275,9 @@ OpenAI, es cargar `CODEX_API_KEY` en la página de administración; cobra por us
 
 ### 7. Terminar
 
+Antes de seguir, revisa `cortex-instalacion.md`: en la Rama Codex, el paso 6 tiene que figurar
+como hecho o como saltado por plan gratis. Si no está, vuelve al paso 6.
+
 1. Crea en el escritorio un acceso directo **«Mi cerebro (cortex)»** al panel
    `http://127.0.0.1:8700/os/` (el puerto que usaste). En Windows es un archivo
    `Mi cerebro (cortex).url` con `[InternetShortcut]` y `URL=…`; búscale el escritorio real
@@ -271,7 +295,7 @@ OpenAI, es cargar `CODEX_API_KEY` en la página de administración; cobra por us
    - Rama Codex: que **cierre la app por completo** (en Mac, menú de la app → Salir, o
      Cmd+Q; en Windows, también desde el ícono junto al reloj si queda ahí) y la vuelva a
      abrir, para que vea la conexión nueva. Después, que abra una **conversación nueva de
-     Codex** en la misma carpeta `cortex`.
+     Codex** (no hace falta elegir carpeta).
    - Rama Codex, momento 5: en esa conversación nueva Codex le va a avisar que hay un hook
      para revisar (en la app, un aviso **Review hooks** junto al cuadro de texto, o en
      Configuración → Hooks). Que lo abra, vea que es el de **cortex** y lo apruebe.

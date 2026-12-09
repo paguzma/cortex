@@ -76,3 +76,12 @@ def test_index_with_room_still_requires_a_line(tmp_path):
     assert structure.check(tmp_path) == [
         {"kind": "index", "note": "entities/projects/web.md", "detail": "has no line in INDEX.md"}]
     assert structure.warnings(tmp_path) == []
+
+
+def test_core_files_are_valid_targets_and_sources(tmp_path):
+    write(tmp_path, "entities/people/ana.md", note("ana", "person", "## Relaciones\n- regida_por [[SCHEMA]]"))
+    (tmp_path / "SCHEMA.md").write_text("# SCHEMA\n")
+    (tmp_path / "AGENTS.md").write_text("Quién soy: [[ana]]\n")
+    index_with(tmp_path, "entities/people/ana.md")
+    kinds = [p["kind"] for p in structure.check(tmp_path)]
+    assert "broken-link" not in kinds and "orphan" not in kinds

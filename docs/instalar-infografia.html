@@ -124,7 +124,7 @@
 </style>
 <script>
   // Variante y alto de página (mm) de cada una: la de Codex tiene dos momentos más.
-  var AGENTS = { claude: 458, codex: 540 };
+  var AGENTS = { claude: 458, codex: 585 };
   var agent = new URLSearchParams(location.search).get("agent");
   if (!(agent in AGENTS)) agent = "claude";
   var page = document.createElement("style");
@@ -197,9 +197,9 @@
   <div class="step" data-for="codex">
     <div class="num">2</div>
     <div>
-      <h2>Abre Codex en una carpeta <span class="tag you">tú</span></h2>
-      <p>En la app, elige <b>Codex</b> y abre una carpeta: crea una llamada <b>cortex</b> en <b>Documentos</b> y elígela.</p>
-      <p class="note">Debajo del cuadro de texto está el selector de permisos: elige <b>Full access</b> (acceso completo). Así Codex puede instalar Docker sin preguntarte por cada paso.</p>
+      <h2>Abre Codex y dale acceso completo <span class="tag you">tú</span></h2>
+      <p>En la app, entra a <b>Codex</b>. No hace falta elegir carpeta: Codex crea la suya (<b>cortex</b>, en Documentos).</p>
+      <p class="note">Abajo del cuadro de texto deja marcado <b>«Esta computadora»</b> (no hace falta «Seleccionar proyecto»). Luego haz clic en <b>«Solicitar aprobación»</b>, a la izquierda, y elige el acceso completo (<b>Full access</b>). Así Codex puede instalar Docker sin preguntarte por cada paso.</p>
     </div>
   </div>
 
@@ -276,7 +276,7 @@
     </div>
     <div class="m">
       <h3>Codex te da un link y un código</h3>
-      <p>Es para que cortex ordene tu memoria con tu cuenta. Antes te pide activar el «código de dispositivo» en ChatGPT, en Configuración → Seguridad. Abre el link, entra y escribe:</p>
+      <p>Es para que cortex ordene tu memoria con tu cuenta. Antes te pide activar el código de dispositivo <b>en chatgpt.com, en el navegador</b> (no en la app): tu nombre → <b>Configuración</b> → <b>Seguridad e inicio de sesión</b> → al final, en <b>Seguridad de apps</b>, enciende <b>«…código de dispositivo para Codex…»</b> (<i>Enable device code sign-in for Codex</i>). Nunca compartas ese código. Abre el link, entra y escribe:</p>
       <span class="btn">el código</span>
     </div>
     <div class="m">

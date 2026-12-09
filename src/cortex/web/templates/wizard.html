@@ -98,7 +98,7 @@
     {% if lg.state in ('failed', 'expired') %}
       <div class="msg bad" id="codex-login" data-state="{{ lg.state }}">{{ 'Sign-in expired' if lg.state == 'expired' else 'Sign-in failed' }}: {{ lg.detail }}</div>
     {% endif %}
-    <p class="hint">Before you start, turn on device code login in the security settings of your ChatGPT account (<a href="https://chatgpt.com/#settings/Security" target="_blank" rel="noopener noreferrer">ChatGPT settings</a>).</p>
+    <p class="hint">Before you start, turn on device code login for your ChatGPT account. It is on the ChatGPT <b>website</b>, not in the Codex app: open <a href="https://chatgpt.com/#settings/Security" target="_blank" rel="noopener noreferrer">chatgpt.com</a> in your browser → your name (bottom left) → <b>Settings</b> → <b>Security and login</b> → at the bottom, under <b>App security</b>, turn on <b>Enable device code sign-in for Codex, Excel, PowerPoint, and Word</b>. Never share the code with anyone.</p>
     <div class="row"><button class="secondary" form="codex-login-form" name="action" value="codex_login">Sign in with ChatGPT</button></div>
   {% endif %}
   {% if cfg.secrets_backend == 'local' %}

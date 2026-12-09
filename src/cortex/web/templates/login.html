@@ -6,6 +6,7 @@
   <input type="hidden" name="next" value="{{ next or '/setup' }}">
   <label for="password">Admin password</label>
   <input id="password" name="password" type="password" autocomplete="current-password" autofocus required>
+  <p class="hint">This is your cortex password, not your computer's. If an agent installed cortex for you, it is in <code>cortex-admin.txt</code>, inside the <b>cortex</b> folder in your Documents.</p>
   <div class="row"><button>Sign in</button></div>
 </form>
 {% endblock %}

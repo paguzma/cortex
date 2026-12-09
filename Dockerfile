@@ -22,14 +22,18 @@ RUN set -eux; \
       "https://github.com/aptible/supercronic/releases/download/v${SUPERCRONIC_VERSION}/supercronic-linux-${TARGETARCH:-amd64}"; \
     chmod +x /usr/local/bin/supercronic
 
-# Codex CLI (binario estático musl). bubblewrap (apt) da el sandbox de solo lectura.
+# Codex CLI (binario estático musl) y su code-mode host: sin él, Codex 0.172 bloquea
+# toda llamada a tools MCP («Code mode will fail closed»). bubblewrap (apt) da el sandbox de solo lectura.
 ARG CODEX_VERSION=0.172.0
 RUN set -eux; \
     case "${TARGETARCH:-amd64}" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) echo "unsupported arch: $TARGETARCH"; exit 1 ;; esac; \
     curl -fsSL "https://github.com/openai/codex/releases/download/rust-v${CODEX_VERSION}/codex-${arch}-unknown-linux-musl.tar.gz" \
       | tar -xz -C /usr/local/bin; \
     mv "/usr/local/bin/codex-${arch}-unknown-linux-musl" /usr/local/bin/codex; \
-    chmod 755 /usr/local/bin/codex
+    curl -fsSL "https://github.com/openai/codex/releases/download/rust-v${CODEX_VERSION}/codex-code-mode-host-${arch}-unknown-linux-musl.tar.gz" \
+      | tar -xz -C /usr/local/bin; \
+    mv "/usr/local/bin/codex-code-mode-host-${arch}-unknown-linux-musl" /usr/local/bin/codex-code-mode-host; \
+    chmod 755 /usr/local/bin/codex /usr/local/bin/codex-code-mode-host
 
 COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
 COPY --from=uv /uv /usr/local/bin/uv
