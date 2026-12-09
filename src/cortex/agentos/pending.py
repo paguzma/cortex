@@ -6,6 +6,7 @@ Funciones puras; el recolector hace la E/S. Cinco fuentes:
     plazo de su tipo sin tocarse (`updated:`). Revisarla es actualizar esa fecha.
   - rutinas cuyo último reporte salió `fail`
   - el token de Claude a punto de vencer (dura un año desde que se cargó)
+  - la sesión de Codex vencida o ausente, si el agente global o alguna rutina usa Codex
   - propuestas de dominios que dejó el consolidador (nuevos y fusiones sugeridas)
 """
 from __future__ import annotations
@@ -73,6 +74,30 @@ def token_expiry(cfg: dict, today: date) -> list[dict]:
     return [{"kind": "token", "text": text + " — load a new one in setup", "date": loaded_on.isoformat()}]
 
 
+CODEX_EXPIRED = "Codex session expired — sign in again"
+AGENT_SETUP_URL = "/setup/wizard/3"
+
+
+def codex_session(agents: dict | None, reports: dict[str, dict | None]) -> list[dict]:
+    """agents = {nombre: {credential, routines, global}} (lo arma el recolector).
+
+    Avisa si Codex está en uso (agente global o de alguna rutina) y no tiene credencial, o si
+    alguna rutina que lo usa falló la última vez por sesión vencida (lo que reconoce el driver).
+    """
+    codex = (agents or {}).get("codex")
+    if not codex or not (codex.get("global") or codex.get("routines")):
+        return []
+    from ..agents import DRIVERS  # noqa: PLC0415
+    expired_message = DRIVERS["codex"].expired_message
+    failed = [rep for name in codex.get("routines") or []
+              if (rep := reports.get(name)) and rep.get("status") == "fail"
+              and expired_message in (rep.get("summary") or "")]
+    if codex.get("credential") and not failed:
+        return []
+    when = max((str(r.get("ts") or "")[:10] for r in failed), default="") or None
+    return [{"kind": "token", "text": CODEX_EXPIRED, "url": AGENT_SETUP_URL, "date": when}]
+
+
 def needs_review(texts: dict[str, tuple[str, str | None, str | None]], today: date) -> list[dict]:
     """texts = {ruta: (texto, updated, type)} -> una entrada por nota que conviene revisar."""
     cutoff = (today.year * 12 + today.month - 1) - AS_OF_MONTHS
@@ -114,12 +139,13 @@ KINDS = ("vault", "routine", "token", "review")
 
 def collect(texts: dict[str, tuple[str, str | None]], reports: dict[str, dict | None],
             cfg: dict, today: date, proposals: list[dict] | None = None,
-            review: dict[str, tuple[str, str | None, str | None]] | None = None) -> dict:
+            review: dict[str, tuple[str, str | None, str | None]] | None = None,
+            agents: dict | None = None) -> dict:
     """Cada fuente por separado: si una falla, las otras siguen y la falla se nombra."""
     items, failures = [], []
     for name, fn in (("vault", lambda: vault_pending(texts)),
                      ("routine", lambda: failed_routines(reports)),
-                     ("token", lambda: token_expiry(cfg, today)),
+                     ("token", lambda: token_expiry(cfg, today) + codex_session(agents, reports)),
                      ("review", lambda: needs_review(review or {}, today))):
         try:
             items += fn()

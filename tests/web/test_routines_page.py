@@ -7,9 +7,10 @@ from cortex.secrets import LocalBackend
 def test_list_shows_states(admin):
     report.write_report("snapshot", Result("fail", "push failed"), config.load())
     page = admin.get("/setup/routines").text
-    assert "off (no credential)" in page and "push failed" in page
+    assert "off (no Claude credential)" in page and "push failed" in page
+    assert "Claude · opus" in page
     LocalBackend(paths.secrets_file()).set("CLAUDE_CODE_OAUTH_TOKEN", "t")
-    assert "off (no credential)" not in admin.get("/setup/routines").text
+    assert "off (no Claude credential)" not in admin.get("/setup/routines").text
 
 
 def test_alert_url(admin):
@@ -83,3 +84,34 @@ def test_routine_with_invalid_saved_schedule_can_be_turned_off(admin):
     assert admin.post("/setup/routines/snapshot", data={"schedule": "cada hora"}).status_code == 400
     assert admin.post("/setup/routines/snapshot",
                       data={"enabled": "on", "schedule": "*/60 * * * *"}).status_code == 400
+
+
+def test_routine_agent_select_persists_and_resolves(admin):
+    from cortex import agents
+    page = admin.get("/setup/routines/consolidate").text
+    assert '<option value="" selected>Inherit (Claude)</option>' in page
+    assert '<option value="codex"' in page
+    r = admin.post("/setup/routines/consolidate", data={"enabled": "on", "schedule": "30 4 * * *",
+                                                         "agent": "codex", "model": ""})
+    assert r.status_code == 200
+    cfg = config.load()
+    assert cfg["routines"]["consolidate"]["agent"] == "codex"
+    driver, model = agents.resolve(cfg, "consolidate")
+    assert (driver.name, model) == ("codex", "gpt-6.2-astra")
+    page = admin.get("/setup/routines/consolidate").text
+    assert '<option value="codex" selected>Codex</option>' in page
+    assert "sign in to Codex or add a Codex API key" in page
+    listing = admin.get("/setup/routines").text
+    assert "Codex · gpt-6.2-astra" in listing and "off (no Codex sign-in)" in listing
+    # «Inherit» y un nombre desconocido vuelven al global
+    admin.post("/setup/routines/consolidate", data={"enabled": "on", "schedule": "30 4 * * *",
+                                                     "agent": "gemini"})
+    assert config.load()["routines"]["consolidate"]["agent"] == ""
+
+
+def test_snapshot_has_no_agent_select(admin):
+    page = admin.get("/setup/routines/snapshot").text
+    assert 'name="agent"' not in page
+    admin.post("/setup/routines/snapshot", data={"enabled": "on", "schedule": "0 * * * *",
+                                                  "agent": "codex"})
+    assert config.load()["routines"]["snapshot"]["agent"] == ""

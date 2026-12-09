@@ -36,10 +36,19 @@ def test_global_codex_agent(ready):
     assert runner.routine_state("clean", cfg, {"CODEX_API_KEY": "k"}) == "ready"
 
 
-def test_spec_keeps_the_old_name_for_web():
+def test_spec_needs_agent_and_no_old_name():
     assert runner.ROUTINES["consolidate"].needs_agent is True
-    assert runner.ROUTINES["consolidate"].needs_claude is True
-    assert runner.ROUTINES["snapshot"].needs_claude is False
+    assert runner.ROUTINES["snapshot"].needs_agent is False
+    assert not hasattr(runner.ROUTINES["consolidate"], "needs_claude")
+
+
+def test_no_needs_claude_left_in_the_code():
+    from pathlib import Path
+    import cortex
+    root = Path(cortex.__file__).parent
+    hits = [str(f.relative_to(root)) for f in root.rglob("*")
+            if f.suffix in (".py", ".js", ".html") and "needs_claude" in f.read_text()]
+    assert hits == []
 
 
 def test_effective_model_compat(ready):

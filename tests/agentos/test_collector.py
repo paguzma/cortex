@@ -176,3 +176,19 @@ def test_routine_running_is_not_late(ready):
                                                  "since": datetime.now().astimezone().isoformat()}))
     items = {i["name"]: i for i in collector.collect()["routines"]["items"]}
     assert items["snapshot"]["late"] is False
+
+
+def test_routines_name_their_agent_and_codex_session_is_pending(ready):
+    cfg = config.load()
+    cfg["routines"]["clean"]["agent"] = "codex"
+    config.save(cfg)
+    state = collector.collect()
+    items = {i["name"]: i for i in state["routines"]["items"]}
+    assert (items["clean"]["agent"], items["clean"]["model"]) == ("Codex", "gpt-6.2-astra")
+    assert (items["consolidate"]["agent"], items["consolidate"]["needs_agent"]) == ("Claude", True)
+    assert items["snapshot"]["agent"] is None and items["snapshot"]["needs_agent"] is False
+    assert "needs_claude" not in items["clean"]
+    codex = [i for i in state["pending"]["items"] if i["kind"] == "token"]
+    assert codex and codex[0]["url"] == "/setup/wizard/3"
+    nodes = {n["id"]: n for n in state["graph"]["nodes"]}
+    assert nodes["routine:clean"]["agent"] == "Codex"

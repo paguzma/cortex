@@ -68,6 +68,12 @@ def check_git_remote(url: str, key: Path, known_hosts: Path,
     return True, "the remote is reachable with the deploy key"
 
 
+def _no_credential(driver) -> str:
+    if driver.name == "codex":
+        return "Codex: no ChatGPT sign-in or API key"
+    return f"{driver.label}: no credential"
+
+
 def health(cfg: dict, http: httpx.Client | None = None) -> list[dict]:
     rows: list[dict] = []
 
@@ -108,18 +114,27 @@ def health(cfg: dict, http: httpx.Client | None = None) -> list[dict]:
         env = {}
         add("Secrets", "fail", f"backend {cfg['secrets_backend']}: {type(exc).__name__}")
 
-    # Una fila por agente con credencial; sin ninguna, una sola fila «Agent» apagada.
-    connected = 0
-    for driver in agents.DRIVERS.values():
-        credential = driver.credential(env)
-        if credential:
-            connected += 1
-            add(driver.label, "ok", f"{credential}, model {agents.model_for(cfg, driver)}")
-    if not connected:
-        add("Agent", "off", "no credential: routines that need a model stay off")
-
     from .routines import report as routine_report
     from .routines.runner import ROUTINES, scheduled_state
+
+    # Una fila por agente con credencial, y otra «off» por cada agente que alguna rutina usa
+    # sin tenerla; sin ninguna credencial, una sola fila «Agent» apagada que nombra al que falta.
+    users: dict[str, list[str]] = {}
+    for name, spec in ROUTINES.items():
+        if spec.needs_agent and name in cfg.get("routines", {}):
+            users.setdefault(agents.resolve(cfg, name)[0].name, []).append(name)
+    connected = [d for d in agents.DRIVERS.values() if d.credential(env)]
+    missing = [d for d in agents.DRIVERS.values() if d.name in users and d not in connected]
+    for driver in agents.DRIVERS.values():
+        used = f"; used by {', '.join(users[driver.name])}" if driver.name in users else ""
+        if driver in connected:
+            add(driver.label, "ok",
+                f"{driver.credential(env)}, model {agents.model_for(cfg, driver)}{used}")
+        elif connected and driver in missing:
+            add(driver.label, "off", f"{_no_credential(driver)}{used}: those routines stay off")
+    if not connected:
+        names = ", ".join(_no_credential(d) for d in missing) or "no credential"
+        add("Agent", "off", f"{names}: routines that need a model stay off")
     from .routines.schedule import crontab_file
     failed = [name for name in cfg["routines"]
               if (last := routine_report.read_report(name)) and last["status"] == "fail"]

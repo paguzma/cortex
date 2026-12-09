@@ -41,7 +41,7 @@
 
 <h2>Groups without a domain</h2>
 {% if groups %}
-<p class="hint">Groups of at least five linked notes that have no domain. {% if cfg.routines.consolidate.enabled %}The nightly consolidation names them when it has a Claude credential;{% endif %} you can name one now.</p>
+<p class="hint">Groups of at least five linked notes that have no domain. {% if cfg.routines.consolidate.enabled %}The nightly consolidation names them when its agent has a credential;{% endif %} you can name one now.</p>
 {% for g in groups %}
 <form method="post" style="border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:10px 0">
   <strong>Group {{ loop.index }}</strong> <span class="muted">· {{ g.size }} notes · cohesion {{ g.cohesion }}{% if g.fits %} · its neighbours are in «{{ g.fits }}»{% endif %}</span>

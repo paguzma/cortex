@@ -14,11 +14,12 @@ from starlette.datastructures import UploadFile
 from starlette.middleware import Middleware
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
-from starlette.responses import RedirectResponse, Response
+from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 from starlette.templating import Jinja2Templates
 
-from .. import auth, checks, config, paths, seed, services
+from .. import agents, auth, checks, config, paths, seed, services
+from ..agents import login as codex_login
 from ..routines import report as routine_report
 from ..routines import runner
 from ..routines.schedule import validate_schedule, write_crontab
@@ -31,7 +32,7 @@ from ..secrets import (BOOTSTRAP, INTERNAL, LocalBackend, SecretError, backend_f
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=str(HERE / "templates"))
 HIDDEN = set(INTERNAL) | set(BOOTSTRAP)
-STEPS = {1: "Instance", 2: "Secrets", 3: "Claude", 4: "Git backup"}
+STEPS = {1: "Instance", 2: "Secrets", 3: "Agent", 4: "Git backup"}
 NEW_SKILL = "---\nname: {name}\ndescription: What it does and when to use it.\n---\n\n# {name}\n\n"
 
 
@@ -162,8 +163,13 @@ async def home(request: Request) -> Response:
 
 def render_step(request: Request, step: int, status: int = 200, **ctx) -> Response:
     cfg = config.load()
-    if step == 3 and cfg["secrets_backend"] == "local":
-        ctx["credential"] = checks.claude_credential(local().get_all())
+    if step == 3:
+        saved = local().get_all() if cfg["secrets_backend"] == "local" else {}
+        ctx["credential"] = agents.DRIVERS["claude"].credential(saved)
+        ctx["codex_api_key"] = bool(saved.get("CODEX_API_KEY"))
+        ctx["codex_login"] = codex_login.status()
+        ctx["drivers"] = agents.DRIVERS
+        ctx["global_agent"] = agents.global_driver(cfg).name
     if step == 4:
         ctx["public_key"] = checks.deploy_public_key(paths.deploy_key_file())
     return render(request, "wizard.html", status, step=step, steps=STEPS, **ctx)
@@ -177,7 +183,7 @@ async def wizard(request: Request) -> Response:
     if request.method == "GET":
         return render_step(request, step)
     form = await request.form()
-    handler = {1: step_instance, 2: step_secrets, 3: step_claude, 4: step_backup}[step]
+    handler = {1: step_instance, 2: step_secrets, 3: step_agent, 4: step_backup}[step]
     return await handler(request, form)
 
 
@@ -228,32 +234,60 @@ async def step_secrets(request: Request, form) -> Response:
     return go("/setup/wizard/3")
 
 
-async def step_claude(request: Request, form) -> Response:
+async def step_agent(request: Request, form) -> Response:
     action = field(form, "action")
     if action == "skip":
         return go("/setup/wizard/4")
     cfg = config.load()
-    cfg["agent"]["models"]["claude"] = field(form, "model") or "opus"
-    value = field(form, "value")
-    if cfg["secrets_backend"] == "local" and value:
-        kind = field(form, "kind", "oauth")
-        key, other = (("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY") if kind == "oauth"
-                      else ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"))
+    agent = cfg["agent"]
+    name = field(form, "agent")
+    if name in agents.DRIVERS:
+        agent["name"] = name
+    models = agent.setdefault("models", {})
+    for driver in agents.DRIVERS.values():
+        if f"{driver.name}_model" in form:
+            models[driver.name] = field(form, f"{driver.name}_model") or driver.default_model
+    if cfg["secrets_backend"] == "local":
         loc = local()
-        loc.set(key, value)
-        loc.delete(other)
-        cfg["agent"]["claude_token_loaded_at"] = date.today().isoformat() if kind == "oauth" else None
+        value = field(form, "value")
+        if value:
+            kind = field(form, "kind", "oauth")
+            key, other = (("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY") if kind == "oauth"
+                          else ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"))
+            loc.set(key, value)
+            loc.delete(other)
+            agent["claude_token_loaded_at"] = date.today().isoformat() if kind == "oauth" else None
+        if field(form, "codex_api_key"):
+            loc.set("CODEX_API_KEY", field(form, "codex_api_key"))
     config.save(cfg)
+    if action == "codex_login":
+        await asyncio.to_thread(codex_login.start)
+        return go("/setup/wizard/3")
+    if action == "codex_cancel":
+        await asyncio.to_thread(codex_login.cancel)
+        return go("/setup/wizard/3")
+    if action == "codex_logout":
+        await asyncio.to_thread(codex_login.logout)
+        return render_step(request, 3, ok=True,
+                           msg="Signed out of ChatGPT: routines that use Codex stay off until "
+                               "you sign in again or add an API key.")
     if action == "test":
         try:
             env = await asyncio.to_thread(resolve_env, cfg)
         except Exception as exc:
             return render_step(request, 3, ok=False,
                                msg=f"Could not read the secrets ({type(exc).__name__})")
-        ok, detail = await asyncio.to_thread(checks.check_claude, env,
-                                           cfg["agent"]["models"]["claude"])
+        driver = agents.global_driver(cfg)
+        ok, detail = await asyncio.to_thread(driver.check, env, agents.model_for(cfg, driver))
         return render_step(request, 3, ok=ok, msg=detail)
     return go("/setup/wizard/4")
+
+
+@protected
+async def codex_login_status(request: Request) -> Response:
+    """Estado del login por código de Codex, para que el paso 3 sepa cuándo recargar."""
+    state = await asyncio.to_thread(codex_login.status)
+    return JSONResponse(state.to_dict(), headers={"Cache-Control": "no-store"})
 
 
 async def step_backup(request: Request, form) -> Response:
@@ -428,8 +462,13 @@ def routine_rows(cfg: dict) -> list[dict]:
         state = runner.scheduled_state(name, cfg, env)
         if running and running.get("routine") == name:
             state = "running"
+        needs_agent = runner.ROUTINES[name].needs_agent
+        driver, model = agents.resolve(cfg, name)
         rows.append({"name": name, "state": state, "settings": cfg["routines"][name],
-                     "model": runner.effective_model(cfg, name) if runner.ROUTINES[name].needs_claude else "",
+                     "needs_agent": needs_agent,
+                     "agent": driver.label if needs_agent else "",
+                     "agent_name": driver.name if needs_agent else "",
+                     "model": model if needs_agent else "",
                      "last": last, "age": age(last["ts"] if last else None)})
     return rows
 
@@ -473,7 +512,9 @@ async def routine_page(request: Request) -> Response:
             msg, ok, status = f"Not a 5-field cron expression: {schedule!r}", False, 400
         else:
             settings.update(enabled=enabled, schedule=schedule)
-            if runner.ROUTINES[name].needs_claude:
+            if runner.ROUTINES[name].needs_agent:
+                agent = field(form, "agent")
+                settings["agent"] = agent if agent in agents.DRIVERS else ""
                 settings["model"] = field(form, "model")
             if name == "clean":
                 settings["apply"] = form.get("apply") == "on"
@@ -486,7 +527,8 @@ async def routine_page(request: Request) -> Response:
     for item in history:
         item["age"] = age(item.get("ts"))
     return render(request, "routine.html", status, row=row, history=history, msg=msg, ok=ok,
-                  needs_claude=runner.ROUTINES[name].needs_claude)
+                  drivers=agents.DRIVERS, global_driver=agents.global_driver(cfg),
+                  global_models={n: agents.model_for(cfg, d) for n, d in agents.DRIVERS.items()})
 
 
 @protected
@@ -596,6 +638,7 @@ def create_app() -> Starlette:
         Route("/setup/login", login, methods=["GET", "POST"]),
         Route("/setup/logout", logout, methods=["POST"]),
         Route("/setup/wizard/{step:int}", wizard, methods=["GET", "POST"]),
+        Route("/setup/agents/codex/login", codex_login_status),
         Route("/setup/secrets", secrets_page, methods=["GET", "POST"]),
         Route("/setup/skills", skills_page),
         Route("/setup/skills/upload", skills_upload, methods=["POST"]),

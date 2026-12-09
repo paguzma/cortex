@@ -48,7 +48,7 @@ def test_build_graph_edges_areas_and_bodies():
              _note("feedback/be-kind.md", "Be kind. [[entities/infra/host]]")]
     skills = [{"name": "mem-save", "plugin": "cortex", "description": "Save", "area": "general",
                "text": "Read SCHEMA.md first, then [[site]].", "path": "plugins/cortex/skills/mem-save/SKILL.md"}]
-    routines = [{"name": "consolidate", "enabled": True, "schedule": "30 4 * * *", "needs_claude": True, "ok": False}]
+    routines = [{"name": "consolidate", "enabled": True, "schedule": "30 4 * * *", "needs_agent": True, "agent": "Codex", "ok": False}]
     clients = [{"id": "client:10.0.0.2", "ip": "10.0.0.2", "label": "laptop"},
                {"id": "client:unknown", "ip": None, "label": "client"}]
     g, bodies = graph.build(notes, skills, routines, clients, "up", {"SCHEMA.md": "2026-10-01T00:00:00+00:00"}, [])
@@ -66,6 +66,8 @@ def test_build_graph_edges_areas_and_bodies():
     assert nodes["site"]["label"] == "Web Site" and nodes["site"]["summary"] == "The site. host"
     assert nodes["SCHEMA"]["changed"].startswith("2026-10-01")
     assert nodes["routine:consolidate"]["bad"] is True and nodes["mcp:cortex"]["status"] == "up"
+    assert nodes["routine:consolidate"]["uses_model"] is True
+    assert nodes["routine:consolidate"]["agent"] == "Codex"
     assert g["domains"] == ["work", "general"]
     assert g["areas"] == {"work": 3, "general": sum(1 for n in nodes.values() if n["area"] == "general")}
     assert g["layers"]["clients"] == 2 and g["layers"]["memory"] == 2

@@ -3,7 +3,7 @@
 {% block body %}
 <h1>{{ row.name }}</h1>
 <p class="lead">{{ {'consolidate': 'Nightly reorganization: duplicates, superseded facts, episode archive and INDEX fixes. A deterministic check decides whether it passed.', 'clean': 'Tidies up to two notes a night and moves strikethrough lines to the history. Proposes only until you let it apply.', 'snapshot': 'Commits every change to the vault and pushes it to your remote, if you set one.'}[row.name] }}</p>
-{% if row.state == 'no-credential' %}<div class="msg">Off until you add a Claude credential in <a href="/setup/wizard/3">setup step 3</a>.</div>{% endif %}
+{% if row.state == 'no-credential' %}<div class="msg">Off until you {{ 'sign in to Codex or add a Codex API key' if row.agent_name == 'codex' else 'add a ' ~ row.agent ~ ' credential' }} in <a href="/setup/wizard/3">setup step 3</a>.</div>{% endif %}
 {% if row.state == 'running' %}<div class="msg ok">Running now.</div>{% endif %}
 {% if row.state == 'invalid-schedule' %}<div class="msg bad">Not running: the saved schedule <code>{{ row.settings.schedule }}</code> is not valid, so it was left out of the crontab. Save a valid one, or turn it off.</div>{% endif %}
 <form method="post">
@@ -11,10 +11,16 @@
   <label for="schedule">Schedule (cron)</label>
   <input id="schedule" name="schedule" value="{{ row.settings.schedule }}" required>
   <p class="hint">Five fields: minute hour day month weekday. <code>30 4 * * *</code> is 04:30 every day.</p>
-  {% if needs_claude %}
+  {% if row.needs_agent %}
+  <label for="agent">Agent</label>
+  <select id="agent" name="agent">
+    <option value="" {{ 'selected' if row.settings.agent not in drivers }}>Inherit ({{ global_driver.label }})</option>
+    {% for d in drivers.values() %}<option value="{{ d.name }}" {{ 'selected' if row.settings.agent == d.name }}>{{ d.label }}</option>{% endfor %}
+  </select>
+  <p class="hint">Now running with {{ row.agent }} · {{ row.model }}.</p>
   <label for="model">Model</label>
-  <input id="model" name="model" value="{{ row.settings.model }}" placeholder="inherits {{ cfg.agent.models.claude }}">
-  <p class="hint">Leave empty to use the global model. Use the most capable one you have.</p>
+  <input id="model" name="model" value="{{ row.settings.model }}" placeholder="inherits {{ global_models[row.agent_name] }}">
+  <p class="hint">Leave empty to use the global model of the agent ({% for n, d in drivers.items() %}{{ d.label }}: {{ global_models[n] }}{{ ', ' if not loop.last }}{% endfor %}). Use the most capable one you have.</p>
   {% endif %}
   {% if row.name == 'clean' %}
   <label><input type="checkbox" name="apply" style="width:auto" {{ 'checked' if row.settings.apply }}> Apply changes</label>

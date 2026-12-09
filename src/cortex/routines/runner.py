@@ -34,11 +34,6 @@ class Spec:
     run: Callable[[Context], Result]
     needs_agent: bool
 
-    @property
-    def needs_claude(self) -> bool:
-        """Compatibilidad: web/ y agentos/ aún leen el nombre viejo."""
-        return self.needs_agent
-
 
 ROUTINES: dict[str, Spec] = {
     "consolidate": Spec(consolidate.run, True),

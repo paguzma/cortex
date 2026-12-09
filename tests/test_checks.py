@@ -84,7 +84,8 @@ def test_health(data):
     assert rows["Vault"]["status"] == "ok"
     assert rows["Marketplace"]["status"] == "fail"
     assert rows["Claude"]["status"] == "ok"
-    assert rows["Claude"]["detail"] == "CLAUDE_CODE_OAUTH_TOKEN, model opus"
+    assert rows["Claude"]["detail"] == ("CLAUDE_CODE_OAUTH_TOKEN, model opus; "
+                                        "used by consolidate, clean")
     assert "Codex" not in rows and "Agent" not in rows
     assert rows["Remote backup"]["status"] == "off"
     assert "t" not in rows["Claude"]["detail"].split()
@@ -120,4 +121,17 @@ def test_health_ignores_an_invalid_schedule_of_a_routine_off_for_lack_of_credent
     rows = {r["name"]: r for r in checks.health(
         cfg, http=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))))}
     assert rows["Agent"]["status"] == "off" and "Claude" not in rows
+    assert rows["Agent"]["detail"].startswith("Claude: no credential")
     assert rows["Routines"]["status"] == "ok"
+
+
+def test_health_names_an_agent_in_use_without_credential(data):
+    LocalBackend(paths.secrets_file()).set("CLAUDE_CODE_OAUTH_TOKEN", "t")
+    cfg = config.load()
+    cfg["routines"]["clean"]["agent"] = "codex"
+    rows = {r["name"]: r for r in checks.health(
+        cfg, http=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200))))}
+    assert rows["Claude"]["status"] == "ok" and rows["Claude"]["detail"].endswith("used by consolidate")
+    assert rows["Codex"]["status"] == "off"
+    assert rows["Codex"]["detail"] == ("Codex: no ChatGPT sign-in or API key; used by clean: "
+                                       "those routines stay off")

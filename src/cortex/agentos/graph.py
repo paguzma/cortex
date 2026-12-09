@@ -214,7 +214,7 @@ def build(notes: list[dict], skills: list[dict], routines: list[dict], clients: 
                       "label": r["name"], "path": f"routine · {r.get('schedule') or 'no schedule'}",
                       "summary": r.get("summary") or "", "changed": "",
                       "enabled": bool(r.get("enabled")), "state": r.get("state"),
-                      "uses_model": bool(r.get("needs_claude")), "bad": r.get("ok") is False}
+                      "uses_model": bool(r.get("needs_agent")), "agent": r.get("agent"), "bad": r.get("ok") is False}
         for target in ROUTINE_TOUCHES.get(r["name"], ("INDEX",)):
             link(rid, target)
 

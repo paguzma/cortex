@@ -136,23 +136,39 @@ def routine_snapshot(cfg: dict) -> dict:
         late = set()
     if current:
         late.discard(current.get("routine"))
+    from .. import agents  # noqa: PLC0415
+    # Por agente: si tiene credencial y qué rutinas lo usan (el global cuenta aunque ninguna).
+    agent_status = {}
+    for name, driver in agents.DRIVERS.items():
+        try:
+            has = bool(driver.credential(env))
+        except Exception:  # noqa: BLE001
+            has = False
+        agent_status[name] = {"label": driver.label, "credential": has, "routines": [],
+                              "global": agents.global_driver(cfg).name == name}
     items = []
     for n in names:
         rcfg = cfg.get("routines", {}).get(n, {})
+        needs_agent = runner.ROUTINES[n].needs_agent
+        driver, model = agents.resolve(cfg, n) if needs_agent else (None, "")
+        if driver is not None:
+            agent_status[driver.name]["routines"].append(n)
         try:
             state = runner.scheduled_state(n, cfg, env)
         except Exception:  # noqa: BLE001
             state = "unknown"
         rep = reports[n]
         items.append({"name": n, "enabled": bool(rcfg.get("enabled")), "schedule": rcfg.get("schedule", ""),
-                      "state": state, "needs_claude": runner.ROUTINES[n].needs_claude,
+                      "state": state, "needs_agent": needs_agent,
+                      "agent": driver.label if driver else None,
+                      "agent_name": driver.name if driver else None, "model": model,
                       "last_ts": (rep or {}).get("ts"), "last_status": (rep or {}).get("status"),
                       "summary": (rep or {}).get("summary") or "",
                       "ok": routines_view.is_ok(rep), "late": n in late,
                       # fuera del crontab no corre sola: es un problema aunque la última corrida saliera bien
                       "healthy": routines_view.healthy(rep) and state != "invalid-schedule"})
     return {"names": names, "reports": reports, "histories": histories, "items": items,
-            "current": current}
+            "current": current, "agents": agent_status}
 
 
 def client_list(cfg: dict) -> list[dict]:
@@ -233,7 +249,8 @@ def pending_block(vault: Path, notes: list[dict], snap: dict, cfg: dict) -> dict
     review = {n["rel"]: (n["text"], n["meta"].get("updated"), n["meta"].get("type")) for n in notes
               if n["rel"].split("/")[0] in REVIEW_SCOPE}
     from ..domains import store  # noqa: PLC0415
-    return pending_mod.collect(texts, snap["reports"], cfg, date.today(), store.load(), review=review)
+    return pending_mod.collect(texts, snap["reports"], cfg, date.today(), store.load(), review=review,
+                               agents=snap.get("agents"))
 
 
 @block

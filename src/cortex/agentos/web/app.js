@@ -160,7 +160,10 @@ function pendingBox(d) {
   // «review» (hechos que quizá quedaron viejos) no cuenta como algo que te espera: va aparte en la leyenda
   const waiting = items.filter((i) => i.kind !== 'review').length;
   const visible = showAll ? items : items.slice(0, 8);
-  const list = visible.map((i) => `<div class="pending ${i.path || i.routine ? 'open' : ''}"${i.path ? ` data-path="${esc(i.path)}"` : ''}${i.routine ? ` data-routine="${esc(i.routine)}"` : ''} title="${esc(i.text)}">
+  // un ítem con url (p. ej. la sesión de Codex vencida) se resuelve en setup: es un link
+  const list = visible.map((i) => i.url ? `<a class="pending open" href="${esc(i.url)}" title="${esc(i.text)}">
+      <span class="kind ${esc(i.kind)}">${esc(i.kind)}</span><span class="text">${esc(i.text)}</span>
+      <span class="days">${i.date ? daysSince(i.date) + 'd' : ''}</span></a>` : `<div class="pending ${i.path || i.routine ? 'open' : ''}"${i.path ? ` data-path="${esc(i.path)}"` : ''}${i.routine ? ` data-routine="${esc(i.routine)}"` : ''} title="${esc(i.text)}">
       <span class="kind ${esc(i.kind)}">${esc(i.kind)}</span><span class="text">${esc(i.text)}</span>
       <span class="days">${i.date ? daysSince(i.date) + 'd' : ''}</span></div>`).join('');
   const more = items.length > 8 ? `<div class="more" id="showAll">${showAll ? 'show less' : `+${items.length - 8} more`}</div>` : '';
@@ -177,6 +180,10 @@ function pendingBox(d) {
 }
 
 const STATE_LABEL = { disabled: 'off', 'no-credential': 'no credential', 'invalid-schedule': 'invalid schedule', ready: '', unknown: '?' };
+// «sin credencial» nombra al agente efectivo de la rutina
+const stateLabel = (r) => r.state === 'no-credential' && r.agent
+  ? (r.agent_name === 'codex' ? 'no Codex sign-in' : `no ${r.agent} credential`)
+  : (STATE_LABEL[r.state] ?? r.state);
 function paintRight(d) {
   const r = d.routines || {};
   let html = pendingBox(d);
@@ -184,10 +191,10 @@ function paintRight(d) {
   const LOGS = new Map((d.logs?.items || []).map((l) => [l.routine, l]));
   html += box(`Routines <span class="tag">${items.length}</span>`, items.length ? items.map((i) => {
     const bad = routineBad(i), running = RUNNING.has('routine:' + i.name), off = i.state && i.state !== 'ready';
-    const label = STATE_LABEL[i.state] ?? i.state;
+    const label = stateLabel(i);
     return `<div class="routine" data-routine="${esc(i.name)}">
       <i class="dot ${bad ? 'bad' : off ? 'off' : ''} ${running ? 'running' : ''}"></i>
-      <span class="name" title="${esc(i.schedule || '')}">${esc(i.name)}${i.needs_claude ? ' <span class="tag">$</span>' : ''}${running ? ' <span class="tag warn">running</span>' : ''}${label ? ` <span class="tag">${esc(label)}</span>` : ''}${i.late ? ' <span class="tag warn">late</span>' : ''}</span>
+      <span class="name" title="${esc(i.schedule || '')}">${esc(i.name)}${i.needs_agent ? ` <span class="tag" title="${esc(`uses ${i.agent || 'an agent'}${i.model ? ' · ' + i.model : ''}`)}">$</span>` : ''}${running ? ' <span class="tag warn">running</span>' : ''}${label ? ` <span class="tag">${esc(label)}</span>` : ''}${i.late ? ' <span class="tag warn">late</span>' : ''}</span>
       <span class="when ${bad ? 'bad' : ''}">${i.last_ts ? age(i.last_ts) : 'never ran'}</span>
       ${logLine(LOGS.get(i.name))}
     </div>`;
@@ -1150,7 +1157,7 @@ function choose(id, fly = false) {
   }
   if (n.kind === 'routine' && n.info) {
     const d = n.info, lg = (DATA?.logs?.items || []).find((l) => l.routine === d.name);
-    extra = `<div class="meta">${esc(d.schedule || 'no schedule')} · ${d.state === 'ready' ? 'ready' : esc(STATE_LABEL[d.state] || d.state)}${d.late ? ' · late' : ''} · ${d.last_ts ? `last run ${d.ok ? 'ok' : 'failed'} ${age(d.last_ts)}` : 'never ran'}${d.needs_claude ? ' · uses a model' : ''}</div>
+    extra = `<div class="meta">${esc(d.schedule || 'no schedule')} · ${d.state === 'ready' ? 'ready' : esc(stateLabel(d) || d.state)}${d.late ? ' · late' : ''} · ${d.last_ts ? `last run ${d.ok ? 'ok' : 'failed'} ${age(d.last_ts)}` : 'never ran'}${d.needs_agent ? ` · uses ${esc(d.agent || 'an agent')}${d.model ? ' · ' + esc(d.model) : ''}` : ''}</div>
              ${lg?.summary ? `<p class="${lg.ok === false ? 'note-warn' : ''}">${esc(lg.summary)}</p>` : ''}` + extra;
   }
   t.innerHTML = `

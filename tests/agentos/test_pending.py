@@ -110,3 +110,34 @@ def test_review_items_go_after_what_really_waits_on_the_owner():
     out = pending.collect(TEXTS, {}, {"agent": {"claude_token_loaded_at": None}}, date(2026, 10, 22), review=REVIEW)
     kinds = [i["kind"] for i in out["items"]]
     assert kinds.index("review") > max(i for i, k in enumerate(kinds) if k != "review")
+
+
+def _agents(credential=False, routines=(), glob=False):
+    return {"claude": {"label": "Claude", "credential": True, "routines": [], "global": not glob},
+            "codex": {"label": "Codex", "credential": credential, "routines": list(routines),
+                      "global": glob}}
+
+
+def test_codex_session_only_when_codex_is_in_use():
+    assert pending.codex_session(None, {}) == []
+    assert pending.codex_session(_agents(), {}) == []                      # nadie usa Codex
+    item, = pending.codex_session(_agents(glob=True), {})                 # global sin sesión
+    assert item == {"kind": "token", "text": "Codex session expired — sign in again",
+                    "url": "/setup/wizard/3", "date": None}
+    assert pending.codex_session(_agents(routines=["clean"]), {})          # una rutina sin sesión
+    assert pending.codex_session(_agents(True, ["clean"]), {}) == []       # con sesión: nada
+
+
+def test_codex_session_expired_seen_in_a_report():
+    reports = {"clean": {"status": "fail", "ts": "2026-12-08T05:00:00+00:00",
+                         "summary": "Codex session expired: sign in again · clean failed"}}
+    item, = pending.codex_session(_agents(True, ["clean"]), reports)
+    assert item["date"] == "2026-12-08" and item["url"] == "/setup/wizard/3"
+    # el mismo fallo en una rutina que no usa Codex no cuenta
+    assert pending.codex_session(_agents(True, ["consolidate"]), reports) == []
+
+
+def test_collect_counts_the_codex_session_as_token():
+    out = pending.collect({}, {}, {"agent": {}}, date(2026, 10, 8), agents=_agents(glob=True))
+    assert out["counts"]["token"] == 1
+    assert out["items"][0]["text"].startswith("Codex session expired")

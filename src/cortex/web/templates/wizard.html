@@ -40,10 +40,19 @@
   <div class="row"><button name="action" value="save">Continue</button><button class="secondary" name="action" value="test">Test connection</button></div>
 
 {% elif step == 3 %}
-  <p class="lead">Optional. cortex runs the Claude Code CLI only for its maintenance routines (nightly consolidation and cleanup). Without a credential everything else works and those routines stay off.</p>
+  <p class="lead">Optional. cortex runs an agent CLI only for its maintenance routines (nightly consolidation and cleanup). Without a credential everything else works and those routines stay off.</p>
+  <fieldset>
+    <legend>Agent for routines</legend>
+    {% for d in drivers.values() %}
+    <label><input type="radio" name="agent" value="{{ d.name }}" style="width:auto" {{ 'checked' if global_agent == d.name }}> {{ d.label }}</label>
+    {% endfor %}
+    <p class="hint">Each routine can override it on its own page.</p>
+  </fieldset>
+
+  <h2>Claude</h2>
   <p class="hint">Usage is billed to your own account: your subscription with a token from <code>claude setup-token</code> (valid about a year), or your API billing with an API key.</p>
-  <label for="model">Model for routines</label>
-  <input id="model" name="model" value="{{ cfg.agent.models.claude }}">
+  <label for="claude_model">Model</label>
+  <input id="claude_model" name="claude_model" value="{{ cfg.agent.models.claude or drivers.claude.default_model }}">
   <p class="hint">Use the most capable model you have. These routines rewrite your memory and a weak model degrades it. The default alias <code>opus</code> follows the latest Opus.</p>
   {% if cfg.secrets_backend == 'local' %}
     <fieldset>
@@ -55,7 +64,55 @@
   {% else %}
     <p class="msg">You are using Infisical: create <code>CLAUDE_CODE_OAUTH_TOKEN</code> or <code>ANTHROPIC_API_KEY</code> in your project, then test here.</p>
   {% endif %}
-  <div class="row"><button name="action" value="save">Continue</button><button class="secondary" name="action" value="test">Test Claude</button><button class="secondary" name="action" value="skip">Skip</button></div>
+
+  <h2>Codex</h2>
+  <p class="hint">Routines with Codex need ChatGPT Plus or higher, or an API key.</p>
+  {% set lg = codex_login %}
+  {% if lg.state == 'connected' %}
+    <div class="msg ok" id="codex-login" data-state="connected">Signed in with ChatGPT.</div>
+    <div class="row"><button class="danger" form="codex-login-form" name="action" value="codex_logout" onclick="return confirm('Sign out of ChatGPT? Routines that use Codex stop until you sign in again.')">Sign out</button></div>
+  {% elif lg.state == 'pending' %}
+    <div class="msg" id="codex-login" data-state="pending">
+      {% if lg.url and lg.code %}
+        Open <a href="{{ lg.url }}" target="_blank" rel="noopener noreferrer">{{ lg.url }}</a>, sign in and enter this code:
+        <code class="token">{{ lg.code }}</code>
+        <span class="hint">This page updates by itself when you finish. The code expires 15 minutes after you asked for it.</span>
+      {% else %}
+        Asking ChatGPT for a sign-in code…
+      {% endif %}
+    </div>
+    <div class="row"><button class="secondary" form="codex-login-form" name="action" value="codex_cancel">Cancel</button></div>
+    <script>
+    (function poll() {
+      setTimeout(async () => {
+        try {
+          const r = await fetch('/setup/agents/codex/login', {headers: {accept: 'application/json'}});
+          const s = await r.json();
+          if (s.state !== 'pending' || s.code !== {{ (lg.code or none) | tojson }}) { location.reload(); return; }
+        } catch (e) {}
+        poll();
+      }, 3000);
+    })();
+    </script>
+  {% else %}
+    {% if lg.state in ('failed', 'expired') %}
+      <div class="msg bad" id="codex-login" data-state="{{ lg.state }}">{{ 'Sign-in expired' if lg.state == 'expired' else 'Sign-in failed' }}: {{ lg.detail }}</div>
+    {% endif %}
+    <p class="hint">Before you start, turn on device code login in the security settings of your ChatGPT account (<a href="https://chatgpt.com/#settings/Security" target="_blank" rel="noopener noreferrer">ChatGPT settings</a>).</p>
+    <div class="row"><button class="secondary" form="codex-login-form" name="action" value="codex_login">Sign in with ChatGPT</button></div>
+  {% endif %}
+  {% if cfg.secrets_backend == 'local' %}
+    <label for="codex_api_key">Or an API key (<code>CODEX_API_KEY</code>)</label>
+    <input id="codex_api_key" name="codex_api_key" type="password" autocomplete="off" placeholder="{{ 'an API key is saved; leave empty to keep it' if codex_api_key else 'paste it here' }}">
+    <p class="hint">Billed per use. If you are also signed in with ChatGPT, the subscription wins.</p>
+  {% else %}
+    <p class="msg">Or with an API key: you are using Infisical, so create <code>CODEX_API_KEY</code> in your project, then test here.</p>
+  {% endif %}
+  <label for="codex_model">Model</label>
+  <input id="codex_model" name="codex_model" value="{{ cfg.agent.models.codex or drivers.codex.default_model }}">
+  <p class="hint">Use the most capable model you have. These routines rewrite your memory and a weak model degrades it. Codex has no alias for the latest model: the default is <code>{{ drivers.codex.default_model }}</code>.</p>
+
+  <div class="row"><button name="action" value="save">Continue</button><button class="secondary" name="action" value="test">Test agent</button><button class="secondary" name="action" value="skip">Skip</button></div>
 
 {% elif step == 4 %}
   <p class="lead">Optional. Every change to the vault is committed locally; with a remote, cortex also pushes it there.</p>
@@ -69,4 +126,8 @@
   <div class="row"><button name="action" value="finish">Finish</button><button class="secondary" name="action" value="key">Show deploy key</button><button class="secondary" name="action" value="test">Test remote</button></div>
 {% endif %}
 </form>
+{% if step == 3 %}
+{# Los botones del login de Codex van en su propio formulario: Enter en un campo nunca los dispara. #}
+<form method="post" id="codex-login-form"></form>
+{% endif %}
 {% endblock %}
