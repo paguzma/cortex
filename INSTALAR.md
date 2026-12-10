@@ -386,19 +386,13 @@ Si cortex todavía no está instalado ahí, haz primero la instalación normal (
    ```
    Guárdala en `cortex-conexion.json` en la carpeta de trabajo. **Lleva los tokens**: es la
    llave de su memoria.
-6. **Mándala al otro computador con Taildrop** (el envío de archivos de Tailscale, cifrado
-   y solo entre sus equipos). Cuando el otro computador ya tenga Tailscale con la misma
-   cuenta (si todavía no, dile a la persona que lo instale allá primero, y espera):
-   `tailscale status` lista sus equipos; luego
-   ```
-   tailscale file cp cortex-conexion.json <nombre del otro computador>:
-   ```
-   y borra `cortex-conexion.json` de aquí. El otro computador tiene que estar **prendido y
-   con Tailscale conectado** en ese momento (puede estar en otra casa: no importa dónde).
-   Si `tailscale status` lo muestra como `offline`, dile a la persona que lo prenda o que lo
-   deje prendido la próxima vez, y deja `cortex-conexion.json` en la carpeta de trabajo para
-   mandarlo cuando vuelva a pedírtelo. Si Taildrop no funciona, no lo mandes por correo
-   ni por chat: que la persona lo copie con un pendrive y lo borre después.
+6. **Dásela a la persona para que la lleve al otro computador.** Deja `cortex-conexion.json`
+   en la carpeta de trabajo y explícale en simple: que se lo lleve en un **pendrive** o se lo
+   mande **por correo a sí misma** (a nadie más), y que en el otro computador lo deje en
+   **Descargas**. Dile también que ese archivo es la llave de su memoria: que no lo comparta,
+   y que lo borre del pendrive o del correo cuando el otro computador ya esté conectado. (El
+   token solo sirve desde su red de Tailscale, por eso el correo a sí misma es aceptable.)
+   No lo mandes tú: ni por correo ni por chat.
 7. Dile a la persona que **este computador tiene que quedar prendido** (y sin suspenderse)
    para que los otros lleguen a su memoria y para que las rutinas corran de noche. Si se
    apaga, nada se pierde: las rutinas se ponen al día cuando vuelve a prenderse.
@@ -429,13 +423,12 @@ trabajo, avance, no mostrar tokens).
    con las tools de la memoria y siguiendo su `SCHEMA.md`.
 1. **Instala Tailscale** e inicia sesión con **la misma cuenta** que en el anfitrión (mismo
    momento de la persona que en A.1). Si ya está instalado y con esa cuenta, sigue.
-2. **Recibe el archivo**: Taildrop lo deja en la carpeta **Descargas** (en Mac puede pedir
-   aceptarlo en el menú de Tailscale; en Windows, también aparece en el ícono de Tailscale
-   junto al reloj). Muévelo a la carpeta de trabajo como `cortex-quickstart.json`. Si no
-   llegó, en Linux recíbelo con `tailscale file get <carpeta de trabajo>`. Si no está en
-   ningún lado, se mandó con este computador apagado: dile a la persona que, la próxima vez
-   que esté en el anfitrión, le pida a su agente «manda la conexión de cortex a mi otro
-   computador» con este prendido.
+2. **Busca el archivo** `cortex-conexion.json` que la persona trajo del anfitrión: en
+   **Descargas** o, si lo trajo en pendrive, pregúntale dónde quedó (si se descargó dos
+   veces puede llamarse `cortex-conexion (1).json`). Si no lo tiene, dile que la próxima vez
+   que esté en el anfitrión le pida a su agente «dame la conexión de cortex para mi otro
+   computador» (es el paso A.5). Muévelo a la carpeta de trabajo como
+   `cortex-quickstart.json` y recuérdale que borre la copia del correo o del pendrive.
 3. Comprueba que llegas a cortex: con la dirección de `setup_url` del archivo (sin el
    `/setup`), `curl -fsS -o /dev/null <dirección>/setup/login`. Si falla, el anfitrión está
    apagado o sin Tailscale: díselo a la persona.

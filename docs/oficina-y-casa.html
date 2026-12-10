@@ -7,7 +7,7 @@
   /* Una página. PDF desde docs/:
        chrome --headless --no-pdf-header-footer --virtual-time-budget=3000 \
          --print-to-pdf=cortex-oficina-y-casa.pdf "file://$PWD/oficina-y-casa.html" */
-  @page { size: 210mm 634mm; margin: 0; }
+  @page { size: 210mm 649mm; margin: 0; }
   :root {
     --ink: #1d2433; --muted: #5b6475; --bg: #fbf8f3; --card: #ffffff; --line: #e8e2d8;
     --accent: #e8743b; --accent-soft: #fdeee5; --you: #2f6fde; --you-soft: #e8f0fd;
@@ -16,7 +16,7 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { background: var(--bg); }
   body {
-    width: 210mm; height: 634mm;
+    width: 210mm; height: 649mm;
     font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
     color: var(--ink); font-size: 10.5pt; line-height: 1.45;
     padding: 14mm 14mm 10mm;
@@ -110,7 +110,7 @@
   <h2>Antes de empezar</h2>
   <ul>
     <li>Usa <b>la misma cuenta de Tailscale</b> en los dos computadores.</li>
-    <li>El <b>PC de la casa tiene que estar prendido</b> mientras haces la parte de la oficina: Codex le manda ahí la conexión.</li>
+    <li>Ten a mano un <b>pendrive</b> o tu <b>correo</b>: vas a llevar un archivo de la oficina a tu casa.</li>
     <li>El cortex que tienes en la casa se va: Codex <b>respalda tus notas</b> en una carpeta antes de sacarlo, y te pregunta antes de borrar nada.</li>
   </ul>
 </div>
@@ -162,7 +162,8 @@
     <div class="num">4</div>
     <div>
       <h3>Antes de irte</h3>
-      <p>Deja el PC de la oficina <b>prendido y sin suspenderse</b>: es el servidor de tu memoria. Si se apaga no se pierde nada, pero desde la casa no vas a poder usarla hasta que vuelva a prenderse.</p>
+      <p>Llévate el archivo <b>cortex-conexion.json</b> (Codex te dice dónde quedó): en un pendrive, o mándatelo <b>a ti mismo</b> por correo. Es la llave de tu memoria: no se lo mandes a nadie más.</p>
+      <p class="note">Deja el PC de la oficina <b>prendido y sin suspenderse</b>: es el servidor de tu memoria. Si se apaga no se pierde nada, pero desde la casa no vas a poder usarla hasta que vuelva a prenderse.</p>
     </div>
   </div>
 </section>
@@ -173,7 +174,7 @@
   <div class="step">
     <div class="num">5</div>
     <div>
-      <h3>Abre Codex (igual que en el paso 1) y pega este mensaje</h3>
+      <h3>Deja el archivo en Descargas, abre Codex (igual que en el paso 1) y pega este mensaje</h3>
       <div class="prompt">
         Conecta este computador al cortex de mi oficina siguiendo<br>
         <span class="hl">https://github.com/paguzma/cortex/blob/main/INSTALAR.md</span><br>
@@ -190,7 +191,7 @@
     <div>
       <h3>Codex cambia el cortex viejo por la conexión nueva</h3>
       <p>Respalda tus notas viejas en <b>Documentos → cortex → respaldo-cortex-…</b>, saca el cortex de la casa y conecta tu Codex a la memoria de la oficina.</p>
-      <p class="note">Te va a preguntar si puede <b>borrar para siempre</b> la memoria vieja: di que sí solo si ya no la necesitas (igual queda el respaldo). Si quieres pasar algo de esas notas a la memoria nueva, pídeselo al final.</p>
+      <p class="note">Te va a preguntar si puede <b>borrar para siempre</b> la memoria vieja: di que sí solo si ya no la necesitas (igual queda el respaldo). Si quieres pasar algo de esas notas a la memoria nueva, pídeselo al final. Después borra el archivo del pendrive o del correo.</p>
     </div>
   </div>
 
