@@ -14,6 +14,10 @@ las partes de tu rama:
 - **Claude** si eres Claude Code (de Anthropic). Tus pasos dicen «Rama Claude».
 - **Codex** si eres Codex (de OpenAI). Tus pasos dicen «Rama Codex».
 
+**¿Te pidieron conectar otro computador a un cortex que ya existe, o usar cortex desde
+varios computadores?** Entonces no instales desde cero: ve directo a la sección «Usar el
+mismo cortex desde otro computador (Tailscale)», al final.
+
 Los pasos sin rama (Docker, levantar cortex, configurarlo, Python, el acceso directo) son
 iguales para los dos. Abajo, «tu app» es la app donde la persona habla contigo: la app
 Claude o la app de ChatGPT (Codex).
@@ -317,6 +321,108 @@ como hecho o como saltado por plan gratis. Si no está, vuelve al paso 6.
    - Rama Codex: si hiciste el paso 6, que las rutinas nocturnas ordenan su memoria con su
      cuenta de ChatGPT; si no, que quedan apagadas y se activan después en la página de
      administración (paso «Agent»).
+
+## Usar el mismo cortex desde otro computador (Tailscale)
+
+Para cuando la persona quiere **una sola memoria** usada desde varios computadores (por
+ejemplo, cortex en el PC de la oficina y su agente también en el laptop de la casa). cortex
+sigue viviendo en **un** computador, el **anfitrión**; los demás solo conectan su agente.
+No se instala Docker ni cortex en los otros.
+
+Se hace con **Tailscale**, una red privada entre los computadores de la persona: cortex queda
+alcanzable desde sus equipos, con HTTPS, y **no** queda abierto a internet. No uses otra
+forma de exponerlo (abrir puertos en el router, publicar en `0.0.0.0`, túneles públicos):
+si la persona lo pide, explícale que dejaría su memoria protegida solo por un token y que le
+escriba a quien le pasó estas instrucciones.
+
+Elige como anfitrión el computador que más tiempo pasa prendido: ahí corren las rutinas
+nocturnas. Si es un computador de la empresa, avísale en simple que su memoria queda en el
+disco de ese equipo, y que la red de la empresa podría bloquear Tailscale.
+
+Lleva el avance en `cortex-instalacion.md`, como en la instalación normal, anotando en qué
+computador estás (anfitrión u otro).
+
+### A. En el anfitrión (donde ya corre cortex)
+
+Si cortex todavía no está instalado ahí, haz primero la instalación normal (pasos 1 a 7).
+
+1. **Instala Tailscale** desde `https://tailscale.com/download` (en Windows,
+   `winget install --id tailscale.tailscale -e`; en Mac, la app de la Mac App Store o
+   `brew install --cask tailscale`). Momento de la persona: avísale que se abrirá Tailscale
+   para que **inicie sesión** (con Google, Microsoft o Apple, la cuenta que quiera); en todos
+   sus computadores tiene que usar **la misma cuenta**. En Mac, además, macOS le pedirá
+   **permitir la configuración de VPN**: que apriete **Permitir**.
+2. **Publica cortex en su red privada**:
+   ```
+   tailscale serve --bg 8700
+   ```
+   (en Mac, si el comando `tailscale` no existe, usa
+   `/Applications/Tailscale.app/Contents/MacOS/Tailscale`). La primera vez puede responder
+   que HTTPS o Serve no están activados en su red, con un link: momento de la persona,
+   que lo abra, inicie sesión si lo pide y apriete **Enable**; luego repite el comando.
+   El contenedor **sigue publicado solo en `127.0.0.1`**: no lo recrees ni cambies el
+   `docker run`.
+3. **Averigua la dirección**: `tailscale status --json`, campo `Self.DNSName`, sin el punto
+   final (algo como `pc-oficina.tail1234.ts.net`). La **dirección de cortex** es
+   `https://<ese nombre>`. Compruébala con `curl -fsS -o /dev/null https://<nombre>/setup/login`
+   (en PowerShell, `curl.exe`); la primera vez puede tardar hasta un minuto mientras se crea
+   el certificado.
+4. **Cambia la dirección de cortex** y reconecta tu propio agente con ella:
+   ```
+   docker exec cortex cortex-quickstart --base-url https://<nombre> --agent <agente>
+   ```
+   Guarda la salida en `cortex-quickstart.json` en la carpeta de trabajo, sin mostrarla, y
+   repite el paso 4 de tu rama («Conectar tu agente») con ella: reemplaza la configuración
+   que apuntaba a `127.0.0.1`. En la Rama Claude, si el marketplace `cortex` ya estaba
+   registrado, quítalo antes (`claude plugin marketplace remove cortex`) y vuelve a
+   agregarlo con la URL nueva; en la Rama Codex, lo mismo con
+   `codex plugin marketplace remove cortex`. El token de la memoria no cambia.
+5. **Prepara la conexión para el otro computador**. Pregúntale a la persona qué agente usa
+   allá (Claude o Codex) y corre de nuevo, sin mostrar la salida:
+   ```
+   docker exec cortex cortex-quickstart --agent <agente del otro computador>
+   ```
+   Guárdala en `cortex-conexion.json` en la carpeta de trabajo. **Lleva los tokens**: es la
+   llave de su memoria.
+6. **Mándala al otro computador con Taildrop** (el envío de archivos de Tailscale, cifrado
+   y solo entre sus equipos). Cuando el otro computador ya tenga Tailscale con la misma
+   cuenta (si todavía no, dile a la persona que lo instale allá primero, y espera):
+   `tailscale status` lista sus equipos; luego
+   ```
+   tailscale file cp cortex-conexion.json <nombre del otro computador>:
+   ```
+   y borra `cortex-conexion.json` de aquí. Si Taildrop no funciona, no lo mandes por correo
+   ni por chat: que la persona lo copie con un pendrive y lo borre después.
+7. Dile a la persona que **este computador tiene que quedar prendido** (y sin suspenderse)
+   para que los otros lleguen a su memoria y para que las rutinas corran de noche. Si se
+   apaga, nada se pierde: las rutinas se ponen al día cuando vuelve a prenderse.
+
+### B. En el otro computador
+
+Aquí **no** se instala Docker ni cortex. Sigue las mismas «Reglas» de arriba (carpeta de
+trabajo, avance, no mostrar tokens).
+
+1. **Instala Tailscale** e inicia sesión con **la misma cuenta** que en el anfitrión (mismo
+   momento de la persona que en A.1).
+2. **Recibe el archivo**: Taildrop lo deja en la carpeta **Descargas** (en Mac puede pedir
+   aceptarlo en el menú de Tailscale; en Windows, también aparece en el ícono de Tailscale
+   junto al reloj). Muévelo a la carpeta de trabajo como `cortex-quickstart.json`. Si no
+   llegó, en Linux recíbelo con `tailscale file get <carpeta de trabajo>`.
+3. Comprueba que llegas a cortex: con la dirección de `setup_url` del archivo (sin el
+   `/setup`), `curl -fsS -o /dev/null <dirección>/setup/login`. Si falla, el anfitrión está
+   apagado o sin Tailscale: díselo a la persona.
+4. **Conecta tu agente**: haz el paso 4 de tu rama («Conectar tu agente») con ese archivo.
+   Al terminar, ese paso borra `cortex-quickstart.json`.
+5. **Termina** como en el paso 7, con estas diferencias:
+   - El acceso directo «Mi cerebro (cortex)» apunta a `<dirección>/os/`.
+   - La contraseña de la página de administración es la de `cortex-admin.txt` **en el
+     anfitrión**: díselo así.
+   - No hay rutinas que configurar aquí: corren en el anfitrión. Salta el paso 6.
+   - Explícale que esta memoria es **la misma** que en el otro computador: lo que guarde aquí
+     lo ve allá. Para la prueba, que le pregunte a su agente algo que ya le haya contado en
+     el otro computador.
+   - Que funciona mientras el anfitrión esté prendido y los dos computadores tengan
+     Tailscale conectado.
 
 ## Si algo sale mal
 
