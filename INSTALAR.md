@@ -340,13 +340,15 @@ nocturnas. Si es un computador de la empresa, avísale en simple que su memoria 
 disco de ese equipo, y que la red de la empresa podría bloquear Tailscale.
 
 Lleva el avance en `cortex-instalacion.md`, como en la instalación normal, anotando en qué
-computador estás (anfitrión u otro).
+computador estás (anfitrión u otro). En esta sección, además de lo permitido en «Reglas»,
+puedes instalar y usar Tailscale.
 
 ### A. En el anfitrión (donde ya corre cortex)
 
 Si cortex todavía no está instalado ahí, haz primero la instalación normal (pasos 1 a 7).
 
-1. **Instala Tailscale** desde `https://tailscale.com/download` (en Windows,
+1. **Instala Tailscale** (si ya está instalado y con la sesión iniciada, sigue al paso 2)
+   desde `https://tailscale.com/download` (en Windows,
    `winget install --id tailscale.tailscale -e`; en Mac, la app de la Mac App Store o
    `brew install --cask tailscale`). Momento de la persona: avísale que se abrirá Tailscale
    para que **inicie sesión** (con Google, Microsoft o Apple, la cuenta que quiera); en todos
@@ -391,7 +393,11 @@ Si cortex todavía no está instalado ahí, haz primero la instalación normal (
    ```
    tailscale file cp cortex-conexion.json <nombre del otro computador>:
    ```
-   y borra `cortex-conexion.json` de aquí. Si Taildrop no funciona, no lo mandes por correo
+   y borra `cortex-conexion.json` de aquí. El otro computador tiene que estar **prendido y
+   con Tailscale conectado** en ese momento (puede estar en otra casa: no importa dónde).
+   Si `tailscale status` lo muestra como `offline`, dile a la persona que lo prenda o que lo
+   deje prendido la próxima vez, y deja `cortex-conexion.json` en la carpeta de trabajo para
+   mandarlo cuando vuelva a pedírtelo. Si Taildrop no funciona, no lo mandes por correo
    ni por chat: que la persona lo copie con un pendrive y lo borre después.
 7. Dile a la persona que **este computador tiene que quedar prendido** (y sin suspenderse)
    para que los otros lleguen a su memoria y para que las rutinas corran de noche. Si se
@@ -402,12 +408,34 @@ Si cortex todavía no está instalado ahí, haz primero la instalación normal (
 Aquí **no** se instala Docker ni cortex. Sigue las mismas «Reglas» de arriba (carpeta de
 trabajo, avance, no mostrar tokens).
 
+0. **Si este computador ya tenía su propio cortex** (`docker ps -a` muestra un contenedor
+   `cortex`), respáldalo y desinstálalo, para que no queden dos memorias:
+   1. Si el contenedor está detenido, `docker start cortex`. Copia sus notas a la carpeta de
+      trabajo: `docker cp cortex:/data/vault "<carpeta de trabajo>/respaldo-cortex-<fecha de hoy>"`.
+      Comprueba que la copia tenga archivos `.md`. Si falla, no sigas con lo de abajo: es un
+      caso de «falla dos veces».
+   2. `docker rm -f cortex`.
+   3. Dile a la persona en simple que respaldaste sus notas viejas en esa carpeta y
+      **pregúntale** si puedes borrar para siempre la memoria vieja de este computador. Solo
+      si dice que sí: `docker volume rm cortex-data`.
+   4. Borra el acceso directo «Mi cerebro (cortex)» del escritorio (en el paso 5 creas el
+      nuevo) y el archivo `cortex-admin.txt` de la carpeta de trabajo, que era de la
+      memoria vieja.
+   5. Docker Desktop ya no hace falta aquí: pregúntale si quiere que lo desinstales; si no
+      sabe, déjalo.
+
+   La configuración de tu agente no la toques ahora: el paso 4 la reemplaza. Si la persona
+   quiere pasar algo de las notas viejas a la memoria nueva, hazlo al final, nota por nota,
+   con las tools de la memoria y siguiendo su `SCHEMA.md`.
 1. **Instala Tailscale** e inicia sesión con **la misma cuenta** que en el anfitrión (mismo
-   momento de la persona que en A.1).
+   momento de la persona que en A.1). Si ya está instalado y con esa cuenta, sigue.
 2. **Recibe el archivo**: Taildrop lo deja en la carpeta **Descargas** (en Mac puede pedir
    aceptarlo en el menú de Tailscale; en Windows, también aparece en el ícono de Tailscale
    junto al reloj). Muévelo a la carpeta de trabajo como `cortex-quickstart.json`. Si no
-   llegó, en Linux recíbelo con `tailscale file get <carpeta de trabajo>`.
+   llegó, en Linux recíbelo con `tailscale file get <carpeta de trabajo>`. Si no está en
+   ningún lado, se mandó con este computador apagado: dile a la persona que, la próxima vez
+   que esté en el anfitrión, le pida a su agente «manda la conexión de cortex a mi otro
+   computador» con este prendido.
 3. Comprueba que llegas a cortex: con la dirección de `setup_url` del archivo (sin el
    `/setup`), `curl -fsS -o /dev/null <dirección>/setup/login`. Si falla, el anfitrión está
    apagado o sin Tailscale: díselo a la persona.
