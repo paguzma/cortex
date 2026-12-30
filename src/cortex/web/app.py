@@ -25,7 +25,7 @@ from ..routines import runner
 from ..routines.schedule import validate_schedule, write_crontab
 from . import githttp
 from ..clients import client_settings, codex_client
-from ..marketplace import SKILL_NAME_RE, Market, SkillError
+from ..marketplace import SKILL_NAME_RE, Market, SkillError, parse_frontmatter
 from ..secrets import (BOOTSTRAP, INTERNAL, LocalBackend, SecretError, backend_from_config,
                        resolve_env)
 
@@ -347,9 +347,19 @@ async def secrets_page(request: Request) -> Response:
                   error=error, writable=cfg["secrets_backend"] == "local", msg=msg, ok=ok)
 
 
+def skills_view(request: Request, status: int = 200, **ctx) -> Response:
+    from ..proposals import store  # noqa: PLC0415
+    try:
+        proposals = store.pending()
+    except store.StoreError:   # la página de skills sigue sirviendo
+        proposals = None
+    return render(request, "skills.html", status, skills=market().list_skills(),
+                  proposals=proposals, **ctx)
+
+
 @protected
 async def skills_page(request: Request) -> Response:
-    return render(request, "skills.html", skills=market().list_skills())
+    return skills_view(request)
 
 
 @protected
@@ -361,10 +371,9 @@ async def skills_upload(request: Request) -> Response:
             raise SkillError("choose a .zip file")
         name = await asyncio.to_thread(market().add_skill_zip, await upload.read())
     except SkillError as exc:
-        return render(request, "skills.html", 400, skills=market().list_skills(),
-                      ok=False, msg=str(exc))
-    return render(request, "skills.html", skills=market().list_skills(), ok=True,
-                  msg=f"Skill {name} published. Your clients get it on their next session.")
+        return skills_view(request, 400, ok=False, msg=str(exc))
+    return skills_view(request, ok=True,
+                       msg=f"Skill {name} published. Your clients get it on their next session.")
 
 
 @protected
@@ -372,8 +381,8 @@ async def skills_new(request: Request) -> Response:
     form = await request.form()
     name = field(form, "name")
     if not SKILL_NAME_RE.match(name):
-        return render(request, "skills.html", 400, skills=market().list_skills(), ok=False,
-                      msg="Skill names use lowercase letters, digits and dashes.")
+        return skills_view(request, 400, ok=False,
+                           msg="Skill names use lowercase letters, digits and dashes.")
     return go(f"/setup/skills/{name}")
 
 
@@ -572,6 +581,49 @@ async def clients_page(request: Request) -> Response:
                   msg=msg, ok=ok)
 
 
+# --- skills propuestas --------------------------------------------------------------------
+
+def approve(proposal_id: str, text: str) -> str | None:
+    """Publica el texto que está en pantalla. Devuelve el problema, o None si quedó publicada."""
+    from ..proposals import review, store  # noqa: PLC0415
+    problem = review.text_problem(text)
+    if problem:
+        return problem
+    todo = review.todo_lines(text)
+    if todo:
+        return f"Complete the {review.TODO} on line {', '.join(map(str, todo))} first."
+    try:
+        market().create_skill(str(parse_frontmatter(text)["name"]).strip(), text)
+    except SkillError as exc:
+        return str(exc)
+    store.decide(proposal_id, store.APPROVED)
+    return None
+
+
+@protected
+async def proposal_page(request: Request) -> Response:
+    from ..proposals import store  # noqa: PLC0415
+    try:
+        proposal = store.get(request.path_params["id"])
+    except store.StoreError:
+        proposal = None
+    if proposal is None or proposal["status"] != store.PENDING:   # ya decidida, o de otra pestaña
+        return go("/setup/skills")
+    if request.method == "GET":
+        return render(request, "proposal.html", p=proposal, text=proposal["text"])
+    form = await request.form()
+    action = field(form, "action")
+    text = field(form, "text").replace("\r\n", "\n") + "\n"
+    if action == "dismiss":
+        await asyncio.to_thread(store.decide, proposal["id"], store.DISMISSED)
+        return go("/setup/skills")
+    problem = (await asyncio.to_thread(approve, proposal["id"], text) if action == "approve"
+               else "Unknown action.")
+    if problem:
+        return render(request, "proposal.html", 400, p=proposal, text=text, ok=False, msg=problem)
+    return go("/setup/skills")
+
+
 # --- dominios ------------------------------------------------------------------------------
 
 def domains_context() -> dict:
@@ -645,6 +697,7 @@ def create_app() -> Starlette:
         Route("/setup/skills/new", skills_new, methods=["POST"]),
         Route("/setup/skills/{name}", skill_edit, methods=["GET", "POST"]),
         Route("/setup/skills/{name}/delete", skill_delete, methods=["POST"]),
+        Route("/setup/proposals/{id}", proposal_page, methods=["GET", "POST"]),
         Route("/setup/connect", connect, methods=["GET", "POST"]),
         Route("/setup/health", health_page),
         Route("/setup/routines", routines_page, methods=["GET", "POST"]),

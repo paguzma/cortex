@@ -373,6 +373,13 @@ class Market:
         self._commit_user(f"feat(my-skills): {name}")
 
     @_locked
+    def create_skill(self, name: str, text: str) -> None:
+        """Como save_skill_md, pero nunca pisa una skill que ya existe (propia o de base)."""
+        if any(s["name"] == name for s in self.list_skills()):
+            raise SkillError(f"a skill called {name!r} already exists: change the name")
+        self.save_skill_md(name, text, create=True)
+
+    @_locked
     def delete_skill(self, name: str) -> None:
         dest = self._user_skill(name)
         if not dest.exists():

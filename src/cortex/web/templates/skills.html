@@ -3,6 +3,17 @@
 {% block body %}
 <h1>Skills</h1>
 <p class="lead">Skills in <code>my-skills</code> reach every connected Claude Code on its next session. The <code>cortex</code> skills come with the image.</p>
+{% if proposals %}
+<h2>Suggested</h2>
+<table>
+  {% for p in proposals %}
+  <tr><td><a href="/setup/proposals/{{ p.id }}">{{ p.name }}</a></td><td>{{ p.description }}</td><td class="muted" style="white-space:nowrap">done {{ p.days }} times</td></tr>
+  {% endfor %}
+</table>
+<h2>Installed</h2>
+{% elif proposals is none %}
+<p class="hint">The suggested skills could not be read (<code>state/skills/proposals.json</code> is damaged).</p>
+{% endif %}
 <table>
   <thead><tr><th>Skill</th><th>Plugin</th><th>What it does</th><th></th></tr></thead>
   <tbody>
