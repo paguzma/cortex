@@ -16,5 +16,10 @@ aliases: []
 ## Pendientes
 {{Qué quedó abierto.}}
 
+## Procedimiento
+{{Opcional: solo si la sesión siguió 3 pasos o más que podrían repetirse; si no, borra esta sección.}}
+### {{Qué se hizo, en infinitivo}}
+1. {{Paso, en el orden real}}
+
 ## Relaciones
 - sobre [[…]]
