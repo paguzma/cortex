@@ -56,3 +56,10 @@ def test_a_heading_inside_a_code_block_does_not_end_the_section():
     text = "## Procedimiento\n### X\n```\n## comentario\n```\n2. sigue\n## Relaciones\nfuera"
     inside, outside = procedures.split_section(text)
     assert "2. sigue" in inside and outside == ["## Relaciones", "fuera"]
+
+
+def test_inline_backticks_and_nested_fences_do_not_swallow_the_section():
+    for noise in ("```npm run x```", "~~~\n```\n~~~", "````\n```\n````"):
+        text = f"## Qué pasó\n{noise}\n## Procedimiento\n### X\n1. a\n{noise}\n## Relaciones\nfuera"
+        inside, outside = procedures.split_section(text)
+        assert "1. a" in inside and "fuera" in outside and "fuera" not in inside, noise

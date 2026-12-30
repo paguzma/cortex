@@ -72,7 +72,7 @@ def parse_frontmatter(text: str) -> dict:
         raise SkillError("the frontmatter block is not closed (---)")
     try:
         data = yaml.safe_load(parts[1]) or {}
-    except yaml.YAMLError as exc:
+    except (yaml.YAMLError, ValueError) as exc:   # ValueError: una fecha imposible
         raise SkillError(f"invalid frontmatter: {exc}") from exc
     if not isinstance(data, dict):
         raise SkillError("invalid frontmatter")
@@ -81,8 +81,8 @@ def parse_frontmatter(text: str) -> dict:
 
 def validate_skill_md(text: str, expected_name: str | None = None) -> str:
     fm = parse_frontmatter(text)
-    name = str(fm.get("name", "")).strip()
-    description = str(fm.get("description", "")).strip()
+    name = str(fm.get("name") or "").strip()
+    description = str(fm.get("description") or "").strip()
     if not SKILL_NAME_RE.match(name):
         raise SkillError("name must use lowercase letters, digits and dashes (max 64)")
     if not description:
@@ -377,7 +377,12 @@ class Market:
         """Como save_skill_md, pero nunca pisa una skill que ya existe (propia o de base)."""
         if any(s["name"] == name for s in self.list_skills()):
             raise SkillError(f"a skill called {name!r} already exists: change the name")
-        self.save_skill_md(name, text, create=True)
+        try:
+            self.save_skill_md(name, text, create=True)
+        except Exception:   # a medio publicar, el siguiente commit de otra skill la publicaría
+            if SKILL_NAME_RE.match(name):
+                shutil.rmtree(self._user_skill(name), ignore_errors=True)
+            raise
 
     @_locked
     def delete_skill(self, name: str) -> None:

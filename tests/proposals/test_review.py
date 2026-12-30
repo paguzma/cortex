@@ -49,3 +49,26 @@ def test_three_times_in_one_day_is_not_enough(tmp_path):
 
 def test_todo_lines():
     assert review.todo_lines("a\nTODO: b\nc TODO: d") == [2, 3]
+
+
+@pytest.mark.parametrize("text, reason", [
+    ("---\nname: x\ndescription: 2026-13-45\n---\n", "invalid frontmatter"),
+    (skill(body="\ud83d"), "invisible"),
+    (skill(body="1. a\U000e0041"), "invisible characters on line 6"),
+    (skill(body="1. a\u200bb"), "invisible"),
+    (skill(body="1. !`ls`"), "runs a command"),
+    ("---\nname: x\ndescription: d\nallowed-tools: Bash\n---\n1. a\n", "only name and description"),
+    ("---\nname: x\ndescription:\n---\n1. a\n", "description is missing"),
+])
+def test_rejects_what_a_person_could_miss(offered, text, reason):
+    proposal, why = review.draft({"skill_md": text, "evidence": list(offered)}, offered, set())
+    assert proposal is None and reason in why
+
+
+def test_the_reason_never_quotes_the_frontmatter():
+    why = review.text_problem("---\nname: x\ndescription: a: b: Xy7!kQ2pLm9\n---\n")
+    assert why == "invalid frontmatter"
+
+
+def test_a_person_may_add_other_fields():
+    assert review.text_problem("---\nname: x\ndescription: d\nallowed-tools: Read\n---\n1. ¡Ñandú! 🙂\n") is None

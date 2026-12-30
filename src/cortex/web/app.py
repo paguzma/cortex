@@ -593,11 +593,14 @@ def approve(proposal_id: str, text: str) -> str | None:
     if todo:
         return f"Complete the {review.TODO} on line {', '.join(map(str, todo))} first."
     try:
-        market().create_skill(str(parse_frontmatter(text)["name"]).strip(), text)
+        name = str(parse_frontmatter(text)["name"]).strip()
+        published = store.decide(proposal_id, store.APPROVED,
+                                 lambda: market().create_skill(name, text))
     except SkillError as exc:
         return str(exc)
-    store.decide(proposal_id, store.APPROVED)
-    return None
+    except Exception as exc:  # noqa: BLE001 — git o disco: sigue pendiente y no se pierde lo editado
+        return f"Could not publish ({type(exc).__name__}). Nothing was installed; try again."
+    return None if published else "This suggestion was already decided in another window."
 
 
 @protected

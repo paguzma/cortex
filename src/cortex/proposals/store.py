@@ -3,6 +3,7 @@ import fcntl
 import json
 import os
 import tempfile
+from collections.abc import Callable
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -54,9 +55,13 @@ def _locked():
 def _save(items: list[dict]) -> None:
     target = proposals_file()
     fd, tmp = tempfile.mkstemp(dir=target.parent, suffix=".tmp")
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        json.dump(items, fh, ensure_ascii=False, indent=2)
-    os.replace(tmp, target)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(items, fh, ensure_ascii=False, indent=2)
+        os.replace(tmp, target)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 def _now() -> str:
@@ -73,8 +78,12 @@ def add(items: list[dict]) -> int:
     return len(fresh)
 
 
-def decide(proposal_id: str, status: str) -> bool:
-    """Marca una propuesta pendiente. False si no existe o ya estaba decidida."""
+def decide(proposal_id: str, status: str, action: Callable[[], None] | None = None) -> bool:
+    """Marca una propuesta pendiente. False si no existe o ya estaba decidida.
+
+    `action` (publicar) corre bajo el mismo candado y solo si sigue pendiente: dos pestañas no
+    pueden aprobar y descartar a la vez. Si lanza, la propuesta queda pendiente.
+    """
     if status not in (APPROVED, DISMISSED):
         raise ValueError(f"unknown decision {status!r}")
     with _locked():
@@ -82,6 +91,8 @@ def decide(proposal_id: str, status: str) -> bool:
         item = next((p for p in items if p["id"] == proposal_id and p.get("status") == PENDING), None)
         if item is None:
             return False
+        if action:
+            action()
         item.update(status=status, decided=_now())
         _save(items)
     return True

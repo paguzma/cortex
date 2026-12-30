@@ -98,3 +98,30 @@ def test_two_per_night_and_five_waiting(ctx):
 def test_parse():
     assert skills_pass.parse('nota [1] y\n[{"a": [1]}] fin]') == [{"a": [1]}]
     assert skills_pass.parse("[]") == [] and skills_pass.parse("nada") is None
+
+
+def test_a_model_that_obeys_the_limit_is_asked_again(ctx):
+    for i in range(3):
+        month(ctx, title=f"P{i}", slug=f"p{i}")
+    calls = agent(ctx, (0, json.dumps([{"skill_md": skill(f"s{i}"), "evidence": keys(ctx, f"P{i}")}
+                                       for i in range(2)])), (0, "[]"))
+    assert skills_pass.run(ctx, TODAY)[0] == "skills: 2 proposed"
+    skills_pass.run(ctx, TODAY)
+    assert len(calls) == 2
+
+
+def test_parse_does_not_mistake_a_broken_answer_for_an_empty_one():
+    assert skills_pass.parse('[{"skill_md": "a\n- [ ] paso"}]') is None
+    assert skills_pass.parse('Son [] o no: [{"a": 1}]') == [{"a": 1}]
+    assert skills_pass.parse("```json\n[]\n```") == []
+
+
+def test_a_failed_answer_with_a_secret_is_not_kept(ctx):
+    month(ctx)
+    agent(ctx, (0, "no puedo, password: Xy7!kQ2pLm9"))
+    summary, detail = skills_pass.run(ctx, TODAY)
+    assert "failed" in summary and "Xy7" not in detail
+
+
+def test_the_prompt_asks_for_every_repetition(ctx):
+    assert "TODAS las repeticiones" in skills_pass.prompt([], [], [], 2)

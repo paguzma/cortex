@@ -13,7 +13,7 @@ MAX_PROCEDURES = 60
 MAX_CHARS = 2000
 SECTION = "## procedimiento"
 RX_DATE = re.compile(r"^(\d{4}-\d{2}-\d{2})--")
-RX_FENCE = re.compile(r"^\s*(```|~~~)")
+RX_FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 
 
 @dataclass(frozen=True)
@@ -25,15 +25,25 @@ class Procedure:
     steps: str
 
 
+def _fence(line: str, opened: str) -> str:
+    """El marcador del bloque de código abierto después de esta línea; "" si no hay ninguno."""
+    match = RX_FENCE.match(line)
+    if not match:
+        return opened
+    mark, rest = match.groups()
+    if opened:   # solo cierra el mismo carácter, igual de largo o más, y sin nada detrás
+        return "" if mark[0] == opened[0] and len(mark) >= len(opened) and not rest.strip() else opened
+    return "" if mark[0] == "`" and "`" in rest else mark   # ```npm run x``` es código en línea
+
+
 def split_section(text: str) -> tuple[list[str], list[str]]:
     """(líneas dentro de «## Procedimiento», el resto). Un «##» dentro de un bloque de código no corta."""
     inside: list[str] = []
     outside: list[str] = []
-    active = fenced = False
+    active, fence = False, ""
     for line in text.splitlines():
-        if RX_FENCE.match(line):
-            fenced = not fenced
-        elif not fenced and re.match(r"^#{1,2}\s", line):
+        fence = _fence(line, fence)
+        if not fence and re.match(r"^#{1,2}\s", line):
             active = line.strip().lower() == SECTION
             if active:
                 continue
@@ -50,11 +60,10 @@ def _parse(stem: str, text: str) -> list[Procedure]:
     except ValueError:
         return []
     blocks: list[tuple[str, list[str]]] = []
-    fenced = False
+    fence = ""
     for line in split_section(text)[0]:
-        if RX_FENCE.match(line):
-            fenced = not fenced
-        if not fenced and line.startswith("### "):
+        fence = _fence(line, fence)
+        if not fence and line.startswith("### "):
             blocks.append((line[4:].strip(), []))
         elif blocks:
             blocks[-1][1].append(line)

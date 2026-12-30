@@ -71,3 +71,27 @@ def test_a_damaged_file_does_not_break_skills(admin):
     page = admin.get("/setup/skills")
     assert page.status_code == 200 and "could not be read" in page.text
     assert admin.get(URL).status_code == 303
+
+
+def test_a_failed_publish_leaves_nothing_behind(admin, monkeypatch):
+    from cortex import marketplace
+    add()
+    real = marketplace.commit_all
+
+    def broken(*_args, **_kw):
+        raise RuntimeError("git")
+    monkeypatch.setattr(marketplace, "commit_all", broken)
+    r = admin.post(URL, data={"action": "approve", "text": TEXT})
+    assert r.status_code == 400 and "Could not publish" in r.text and "Reunir las horas" in r.text
+    assert "factura-mensual" not in installed() and len(store.pending()) == 1
+    monkeypatch.setattr(marketplace, "commit_all", real)
+    assert admin.post(URL, data={"action": "approve", "text": TEXT}).status_code == 303
+    assert "factura-mensual" in installed()
+
+
+def test_a_proposal_dismissed_elsewhere_is_not_published(admin):
+    from cortex.web import app
+    add()
+    store.decide("abc", store.DISMISSED)
+    assert "already decided" in app.approve("abc", TEXT)
+    assert "factura-mensual" not in installed()
