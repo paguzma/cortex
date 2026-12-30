@@ -34,6 +34,7 @@ const CONFIG = {
 };
 
 const $ = (s) => document.querySelector(s);
+const TOUCH = matchMedia('(pointer: coarse)').matches;  // teléfono o tablet: dedo, sin hover ni rueda
 // Los dominios son dinámicos: el color sale del orden de la lista, `general` siempre gris.
 const PALETTE = ['#58a6ff', '#3fb950', '#e3b341', '#a371f7', '#f778ba', '#56d4dd', '#ffa657', '#7ee787', '#ff7b72', '#79c0ff'];
 const GENERAL_COLOR = '#8b949e';
@@ -124,7 +125,7 @@ function paintLeft(d) {
   for (const s of skills) plugins[s.plugin] = (plugins[s.plugin] || 0) + 1;
   const up = m.status === 'up';
   html += box('MCP', `
-    <div class="figure ${m.status === 'down' ? 'bad' : ''}">${up ? 'up' : m.status === 'down' ? 'down' : '—'}<small>memory server</small></div>
+    <div class="figure ${up ? 'ok' : m.status === 'down' ? 'bad' : ''}">${up ? 'up' : m.status === 'down' ? 'down' : '—'}<small>memory server</small></div>
     ${Object.entries(plugins).map(([p, n]) => row(`skills · ${esc(p)}`, nf(n))).join('') || row('skills', '0')}
   `, m.read_at);
 
@@ -697,8 +698,13 @@ function text(t, x, y, { size: sz = 10, color: c = '#c9d1d9', align = 'left', sp
   ctx.restore();
 }
 
+let tagYs = [];  // alturas ya ocupadas por nombres de anillo en este cuadro
 // Nombre de anillo: texto en color sobre una caja oscura, para que se lea encima de los puntos
 function tag(t, x, y, c) {
+  // en pantallas chicas los anillos quedan pegados: el nombre que taparía a otro no se dibuja
+  // (al acercar el mapa se separan y aparecen)
+  if (tagYs.some((o) => Math.abs(o - y) * cam.k < 14)) return;
+  tagYs.push(y);
   ctx.save();
   ctx.font = `600 ${9 / cam.k}px ui-monospace, "SF Mono", Menlo, monospace`;
   if ('letterSpacing' in ctx) ctx.letterSpacing = `${1.5 / cam.k}px`;
@@ -981,6 +987,9 @@ function frame(now) {
 
   // 2. pintar
   ctx.clearRect(0, 0, W, H);
+  tagYs = [0];  // el centro ya lo ocupa el rótulo CORTEX
+  const grab = camT.k > 1.02 ? 'none' : 'pan-y';
+  if (TOUCH && canvas.style.touchAction !== grab) canvas.style.touchAction = grab;
   const backdrop = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.7);
   backdrop.addColorStop(0, 'rgba(40,52,80,.22)'); backdrop.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = backdrop; ctx.fillRect(0, 0, W, H);
@@ -1056,8 +1065,10 @@ function frame(now) {
     }
     if (n.kind === 'area' && e.a > 0.3) {
       const al = inFocus(n) ? 1 : 0.35;
-      text(n.label.toUpperCase(), e.x + 11 / cam.k, e.y + 1 / cam.k, { size: 9.5, color: `rgba(230,235,240,${al})`, spacing: 1, weight: 600 });
-      text(String(DATA?.graph?.areas?.[n.area] ?? ''), e.x + 11 / cam.k, e.y + 11 / cam.k, { size: 8.5, color: color(n.area), weight: 400 });
+      // en pantallas chicas, los de la izquierda llevan el nombre hacia afuera: hacia adentro taparía el centro
+      const out = W < 500 && e.x < 0, align = out ? 'right' : 'left', lx = e.x + (out ? -11 : 11) / cam.k;
+      text(n.label.toUpperCase(), lx, e.y + 1 / cam.k, { size: 9.5, color: `rgba(230,235,240,${al})`, spacing: 1, weight: 600, align });
+      text(String(DATA?.graph?.areas?.[n.area] ?? ''), lx, e.y + 11 / cam.k, { size: 8.5, color: color(n.area), weight: 400, align });
       continue;
     }
     if (e.a < 0.3 || !labelled(n)) continue;
@@ -1074,7 +1085,7 @@ function toWorld(px, py) { return { x: (px - W / 2 - cam.x) / cam.k, y: (py - H 
 
 function nodeAt(px, py) {
   const m = toWorld(px, py);
-  let best = null, dMin = 12 / cam.k;
+  let best = null, dMin = (TOUCH ? 24 : 12) / cam.k;
   for (const n of NODES) {
     const e = POS.get(n.id);
     if (e.a < 0.3) continue;
@@ -1084,16 +1095,51 @@ function nodeAt(px, py) {
   return best;
 }
 
+// Acerca o aleja dejando quieto el punto (px, py) de la pantalla.
+function zoomAt(px, py, k) {
+  k = Math.min(CONFIG.zoomMax, Math.max(CONFIG.zoomMin, k));
+  const m = toWorld(px, py);
+  camT.x = px - W / 2 - m.x * k; camT.y = py - H / 2 - m.y * k; camT.k = k;
+  follow = null; dirty = true;
+}
+
+// Dedos: dos acercan y mueven el mapa. Uno lo mueve solo si está acercado; si no, desliza la
+// página, para que el mapa no la atrape.
+let pinch = null;
+const twoFingers = (ev) => {
+  const [a, b] = ev.touches, r = canvas.getBoundingClientRect();
+  return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
+           x: (a.clientX + b.clientX) / 2 - r.left, y: (a.clientY + b.clientY) / 2 - r.top };
+};
+canvas.addEventListener('touchstart', (ev) => {
+  if (ev.touches.length !== 2) return;
+  ev.preventDefault(); drag = null; pinch = twoFingers(ev);
+}, { passive: false });
+canvas.addEventListener('touchmove', (ev) => {
+  if (!pinch || ev.touches.length !== 2) return;
+  ev.preventDefault();
+  const now = twoFingers(ev);
+  zoomAt(pinch.x, pinch.y, cam.k * now.d / pinch.d);
+  camT.x += now.x - pinch.x; camT.y += now.y - pinch.y;
+  cam = { ...camT }; pinch = now;
+}, { passive: false });
+for (const e of ['touchend', 'touchcancel']) canvas.addEventListener(e, (ev) => {
+  if (!ev.touches.length) setTimeout(() => { pinch = null; }, 0);  // después del pointerup: no es un toque
+});
+
 let drag = null;
+canvas.addEventListener('pointercancel', () => { drag = null; });
 canvas.addEventListener('pointerdown', (ev) => {
+  if (!ev.isPrimary) return;
   drag = { x: ev.offsetX, y: ev.offsetY, cx: camT.x, cy: camT.y, moved: false };
   canvas.setPointerCapture(ev.pointerId);
 });
 canvas.addEventListener('pointermove', (ev) => {
+  if (pinch) return;
   if (drag) {
     const dx = ev.offsetX - drag.x, dy = ev.offsetY - drag.y;
     if (Math.abs(dx) + Math.abs(dy) > 3) { drag.moved = true; follow = null; }
-    if (drag.moved) { camT.x = cam.x = drag.cx + dx; camT.y = cam.y = drag.cy + dy; dirty = true; }
+    if (drag.moved && !(ev.pointerType === 'touch' && camT.k <= 1.02)) { camT.x = cam.x = drag.cx + dx; camT.y = cam.y = drag.cy + dy; dirty = true; }
     return;
   }
   const h = nodeAt(ev.offsetX, ev.offsetY);
@@ -1103,7 +1149,7 @@ canvas.addEventListener('pointermove', (ev) => {
 canvas.addEventListener('pointerleave', () => { hover = null; dirty = true; showTip(null); });
 canvas.addEventListener('pointerup', (ev) => {
   const was = drag; drag = null;
-  if (was?.moved) return;
+  if (!was || was.moved || pinch) return;
   choose(nodeAt(ev.offsetX, ev.offsetY));
 });
 // doble clic: abre el texto del nodo, sin pasar por la tarjeta
@@ -1113,10 +1159,7 @@ canvas.addEventListener('dblclick', (ev) => {
 });
 canvas.addEventListener('wheel', (ev) => {
   ev.preventDefault();
-  const k = Math.min(CONFIG.zoomMax, Math.max(CONFIG.zoomMin, camT.k * Math.exp(-ev.deltaY * 0.0015)));
-  const m = toWorld(ev.offsetX, ev.offsetY);
-  camT.x = ev.offsetX - W / 2 - m.x * k; camT.y = ev.offsetY - H / 2 - m.y * k; camT.k = k;
-  follow = null; dirty = true;
+  zoomAt(ev.offsetX, ev.offsetY, camT.k * Math.exp(-ev.deltaY * 0.0015));
 }, { passive: false });
 
 function showTip(id, ev) {
@@ -1304,13 +1347,13 @@ function paintLegend(d) {
   const c = g.layers || {};
   $('#graphFooter').innerHTML =
     `<span>${c.memory || 0} notes · ${c.rules || 0} rules · ${c.skills || 0} skills · ${c.routines || 0} routines · ${c.clients || 0} clients · ${(g.edges || []).length} links</span>` +
-    `<span class="help">wheel: zoom · drag: pan · click: card · double-click: open · / search · esc: clear</span>`;
+    `<span class="help">${TOUCH ? 'pinch: zoom · tap a dot: details · fit: reset' : 'wheel: zoom · drag: pan · click: card · double-click: open · / search · esc: clear'}</span>`;
 }
 
 /* ---------- tamaño ---------- */
 function measure() {
   const r = canvas.getBoundingClientRect();
-  W = r.width; H = r.height; R = Math.max(80, Math.min(W, H) / 2 - 40);
+  W = r.width; H = r.height; R = Math.max(80, Math.min(W, H) / 2 - (W < 500 ? 16 : 40));
   canvas.width = Math.max(1, W * devicePixelRatio); canvas.height = Math.max(1, H * devicePixelRatio);
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   if (NODES.length) { LAY = LAYOUTS[view](); }
@@ -1348,6 +1391,7 @@ async function load() {
     for (const n of NODES) { const e = POS.get(n.id); e.delay = LAY.order(n) * CONFIG.stagger; }
   }
   if (chosen && !BYID.has(chosen)) choose(null);
+  if (DATA.mcp?.status === 'down') scheduleReload();  // el servidor vuelve a medir a los pocos segundos
   dirty = true;
 }
 
@@ -1364,6 +1408,7 @@ $('#fullscreen').onclick = () => {
 };
 document.addEventListener('fullscreenchange', () => setTimeout(measure, 60));
 $('#motion').classList.add('on');
+if (TOUCH) $('#search').placeholder = 'search';  // «/» es un atajo de teclado
 new ResizeObserver(measure).observe(canvas);
 setInterval(() => { if (DATA) { paintChips(DATA); paintStatus(DATA); } }, 15000);  // las edades avanzan aunque no lleguen datos
 load().then(() => { requestAnimationFrame(frame); connectLive(); });

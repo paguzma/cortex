@@ -34,6 +34,8 @@ DATA_FILES = ("state.json", "notes.json", "logs.json")
 DEFAULT_PORT = 8702
 COLLECT_EVERY_S = 120
 COLLECT_DEBOUNCE_S = 3   # tras una escritura: se espera a que termine la ráfaga y se recolecta
+RETRY_DOWN_S = 5         # MCP «down»: se vuelve a medir pronto (al arrancar tarda más que el panel)
+RETRY_DOWN_MAX = 6       # si sigue caído después de esto, se vuelve al ritmo normal
 MAX_CLIENTS = 8
 HEARTBEAT_S = 15
 TICK_S = 0.5
@@ -219,20 +221,24 @@ class Live:
                     self.publish(e)
 
     # --- recolector ---
-    def collect_once(self) -> None:
+    def collect_once(self) -> str | None:
+        """Un ciclo de recolección. Devuelve el estado del MCP que quedó en state.json."""
         try:
             state = collector.collect()
             self.indexes.update(state.get("graph") or {})
+            return (state.get("mcp") or {}).get("status")
         except Exception as exc:  # noqa: BLE001 — un ciclo fallido no tumba el servidor
             _log(f"collector failed: {type(exc).__name__}: {exc}")
+            return None
 
     def collect_loop(self, every: float = COLLECT_EVERY_S,
                      debounce: float = COLLECT_DEBOUNCE_S) -> None:
         """Recolecta al arrancar, cada `every` segundos y poco después de cada escritura:
         una nota nueva aparece en el grafo en segundos, no en dos minutos."""
+        retries = 0
         while not self.stop.is_set():
-            self.collect_once()
-            woke = self.wake.wait(every)
+            retries = retries + 1 if self.collect_once() == "down" else 0
+            woke = self.wake.wait(RETRY_DOWN_S if 0 < retries <= RETRY_DOWN_MAX else every)
             if woke and not self.stop.is_set():
                 self.stop.wait(debounce)
             self.wake.clear()
