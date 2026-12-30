@@ -12,6 +12,6 @@
 {% for e in p.evidence %}
 <h3>{{ e.date }} · {{ e.title }}</h3>
 <p class="muted"><code>{{ e.episode }}</code></p>
-<pre style="white-space:pre-wrap">{{ e.steps }}</pre>
+<pre style="white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere">{{ e.steps }}</pre>
 {% endfor %}
 {% endblock %}

@@ -159,7 +159,8 @@ const KINDS = ['vault', 'routine', 'token', 'review'];
 function pendingBox(d) {
   const p = d.pending || {}, items = p.items || [], counts = p.counts || {};
   // «review» (hechos que quizá quedaron viejos) no cuenta como algo que te espera: va aparte en la leyenda
-  const waiting = items.filter((i) => i.kind !== 'review').length;
+  const proposed = (p.domain_proposals || []).length + (p.skill_proposals || []).length;
+  const waiting = items.filter((i) => i.kind !== 'review').length + proposed;
   const visible = showAll ? items : items.slice(0, 8);
   // un ítem con url (p. ej. la sesión de Codex vencida) se resuelve en setup: es un link
   const list = visible.map((i) => i.url ? `<a class="pending open" href="${esc(i.url)}" title="${esc(i.text)}">
@@ -178,7 +179,7 @@ function pendingBox(d) {
   // un conteo null = esa fuente cayó: se muestra «?» y no ocupa barra (nunca un cero inventado)
   return box('Pending', p.ok === false ? `<div class="empty">no reading: ${esc(p.error || '')}</div>` : `
     <div class="figure ${waiting ? 'warn' : ''}">${waiting}<small>waiting on you</small></div>
-    ${list || '<div class="empty">nothing waiting</div>'}${more}${proposals}${failures}
+    ${list || (proposed ? '' : '<div class="empty">nothing waiting</div>')}${more}${proposals}${failures}
     <div class="kindBar">${KINDS.map((t) => `<i class="${t}" style="flex:${counts[t] ?? 0}"></i>`).join('')}</div>
     <div class="kindLegend">${KINDS.map((t) => `${counts[t] ?? '?'} ${t.toUpperCase()}`).join(' · ')}</div>`, p.read_at);
 }
