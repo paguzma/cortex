@@ -151,7 +151,11 @@ def test_routine_with_invalid_schedule_is_not_shown_ready(ready):
     assert state["status"]["routines_ok"] == 2
 
 
-def test_routine_late_flag(ready):
+def test_routine_late_flag(ready, monkeypatch):
+    from datetime import timedelta
+    from cortex.routines import runner
+    # snapshot corre cada hora: con el margen de 10 min, la prueba fallaba al empezar cada hora
+    monkeypatch.setattr(runner, "CATCH_UP_GRACE", timedelta(0))
     cfg = config.load()
     cfg["installed_at"] = "2020-01-01T00:00:00+00:00"
     config.save(cfg)
