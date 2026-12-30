@@ -23,6 +23,8 @@ malas.
 
 1. **Duplicados**: busca hechos repetidos entre notas (`search_notes` por los términos de
    cada entidad); deja el hecho en la nota canónica y un wikilink en el lugar del duplicado.
+   Excepción: `## Procedimiento` en los episodios se repite a propósito. No lo fusiones,
+   resumas ni reemplaces por un wikilink.
 2. **Hechos superados**: si un hecho nuevo contradice uno viejo, tacha el viejo con
    `~~texto~~ ← superseded AAAA-MM-DD por <nuevo>`. Nunca borres la línea. NO muevas ni
    borres líneas tachadas: eso lo hace solo la rutina de limpieza.

@@ -85,3 +85,17 @@ def test_core_files_are_valid_targets_and_sources(tmp_path):
     index_with(tmp_path, "entities/people/ana.md")
     kinds = [p["kind"] for p in structure.check(tmp_path)]
     assert "broken-link" not in kinds and "orphan" not in kinds
+
+
+def test_a_repeated_procedure_is_evidence_not_a_duplicate(tmp_path):
+    seed_vault(tmp_path / "v", "2026-10-08")
+    vault, step = tmp_path / "v", "1. " + "x" * 100
+    for day in ("2026-10-01", "2026-10-02", "2026-10-03"):
+        write(vault, f"episodes/2026/{day}--e.md",
+              note(f"{day}--e", "episode", f"## Procedimiento\n### X\n{step}\n\n## Relaciones\n- [[SCHEMA]]"))
+    assert structure.check(vault) == []
+    fact = "- [hecho] " + "y" * 100
+    for day in ("2026-10-04", "2026-10-05"):
+        write(vault, f"episodes/2026/{day}--e.md",
+              note(f"{day}--e", "episode", f"## Qué pasó\n{fact}\n\n## Relaciones\n- [[SCHEMA]]"))
+    assert [p["kind"] for p in structure.check(vault)] == ["duplicate"]

@@ -9,6 +9,7 @@ import hashlib
 import re
 from pathlib import Path
 
+from ..proposals import procedures
 from . import secret_scan
 
 TYPE_BY_FOLDER = {
@@ -99,7 +100,10 @@ def check(vault: Path) -> list[dict]:
     # Observaciones idénticas en dos notas = el mismo hecho en dos lugares.
     seen: dict[str, str] = {}
     for stem, text in texts.items():
-        for line in text.splitlines():
+        lines = text.splitlines()
+        if notes[stem][1] == "episode":   # en un procedimiento, repetirse es la evidencia, no un error
+            lines = procedures.split_section(text)[1]
+        for line in lines:
             line = line.strip()
             if len(line) < 90 or NOISE.match(line):
                 continue
