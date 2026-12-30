@@ -8,10 +8,12 @@ Funciones puras; el recolector hace la E/S. Cinco fuentes:
   - el token de Claude a punto de vencer (dura un año desde que se cargó)
   - la sesión de Codex vencida o ausente, si el agente global o alguna rutina usa Codex
   - propuestas de dominios que dejó el consolidador (nuevos y fusiones sugeridas)
+  - propuestas de skills, de procedimientos repetidos
 """
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import date, timedelta
 
 RX_PENDING = re.compile(r"^- \[(?:pendiente|pending)\]\s*(.+)$", re.I)
@@ -140,7 +142,8 @@ KINDS = ("vault", "routine", "token", "review")
 def collect(texts: dict[str, tuple[str, str | None]], reports: dict[str, dict | None],
             cfg: dict, today: date, proposals: list[dict] | None = None,
             review: dict[str, tuple[str, str | None, str | None]] | None = None,
-            agents: dict | None = None) -> dict:
+            agents: dict | None = None,
+            skill_proposals: Callable[[], list[dict]] = list) -> dict:
     """Cada fuente por separado: si una falla, las otras siguen y la falla se nombra."""
     items, failures = [], []
     for name, fn in (("vault", lambda: vault_pending(texts)),
@@ -155,5 +158,11 @@ def collect(texts: dict[str, tuple[str, str | None]], reports: dict[str, dict | 
     counts = {k: (None if k in failures else sum(1 for i in items if i["kind"] == k)) for k in KINDS}
     domain_proposals = [{"id": p["id"], "kind": p.get("kind"), "text": p.get("text", p["id"])}
                         for p in proposals or []]
+    try:
+        skills = [{"id": p["id"], "text": f"Done {p['days']} times: {p['name']}. Make it a skill?"}
+                  for p in skill_proposals()]
+    except Exception:  # noqa: BLE001 — un archivo dañado se nombra, no tumba la caja
+        skills = []
+        failures.append("skills")
     return {"items": items, "counts": counts, "failures": failures,
-            "domain_proposals": domain_proposals}
+            "domain_proposals": domain_proposals, "skill_proposals": skills}

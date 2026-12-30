@@ -141,3 +141,15 @@ def test_collect_counts_the_codex_session_as_token():
     out = pending.collect({}, {}, {"agent": {}}, date(2026, 10, 8), agents=_agents(glob=True))
     assert out["counts"]["token"] == 1
     assert out["items"][0]["text"].startswith("Codex session expired")
+
+
+def test_skill_proposals_and_a_damaged_store():
+    cfg = {"agent": {"claude_token_loaded_at": None}}
+    out = pending.collect({}, {}, cfg, date(2026, 10, 8),
+                          skill_proposals=lambda: [{"id": "abc", "name": "factura", "days": 4}])
+    assert out["skill_proposals"] == [{"id": "abc", "text": "Done 4 times: factura. Make it a skill?"}]
+
+    def broken():
+        raise RuntimeError("x")
+    out = pending.collect({}, {}, cfg, date(2026, 10, 8), skill_proposals=broken)
+    assert out["skill_proposals"] == [] and out["failures"] == ["skills"]

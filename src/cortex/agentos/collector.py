@@ -249,8 +249,9 @@ def pending_block(vault: Path, notes: list[dict], snap: dict, cfg: dict) -> dict
     review = {n["rel"]: (n["text"], n["meta"].get("updated"), n["meta"].get("type")) for n in notes
               if n["rel"].split("/")[0] in REVIEW_SCOPE}
     from ..domains import store  # noqa: PLC0415
+    from ..proposals import store as skill_store  # noqa: PLC0415
     return pending_mod.collect(texts, snap["reports"], cfg, date.today(), store.load(), review=review,
-                               agents=snap.get("agents"))
+                               agents=snap.get("agents"), skill_proposals=skill_store.pending)
 
 
 @block
