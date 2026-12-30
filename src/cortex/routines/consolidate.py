@@ -3,6 +3,7 @@ import time
 
 from .. import seed
 from ..domains import consolidate_pass
+from ..proposals import skills_pass
 from . import structure
 from .base import Context, Result
 
@@ -34,13 +35,21 @@ def run(ctx: Context) -> Result:
     except Exception as exc:  # noqa: BLE001 — un paso de dominios fallido no tapa la consolidación
         domains_summary, domains_detail = f"domains failed: {type(exc).__name__}", str(exc)
 
+    # Skills: solo deja propuestas; instalarlas es decisión de la persona, en setup.
+    try:
+        skills_summary, skills_detail = skills_pass.run(ctx)
+    except Exception as exc:  # noqa: BLE001 — ídem
+        skills_summary, skills_detail = f"skills failed: {type(exc).__name__}", str(exc)
+    extras = " · ".join(filter(None, (domains_summary, skills_summary)))
+
     # La verificación independiente: no le creemos al reporte del propio agente.
     problems = structure.check(ctx.vault)
     verdict = structure.render(ctx.vault, problems)
     detail = (f"{output}\n\n--- domains ---\n{domains_summary}\n{domains_detail}"
+              f"\n\n--- skills ---\n{skills_summary or 'nothing new'}\n{skills_detail}"
               f"\n\n--- independent check ---\n{verdict}")
     if problems:
         return Result("fail", f"REVIEW: {structure.summary_line(ctx.vault, problems)}"
-                              f" · {domains_summary}", detail)
+                              f" · {extras}", detail)
     return Result("ok", f"vault healthy · {structure.note_count(ctx.vault)} notes · {seconds}s"
-                        f" · {domains_summary}", detail)
+                        f" · {extras}", detail)
