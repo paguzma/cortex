@@ -12,7 +12,8 @@ WINDOW_DAYS = 180
 MAX_PROCEDURES = 60
 MAX_CHARS = 2000
 SECTION = "## procedimiento"
-RX_DATE = re.compile(r"^(\d{4}-\d{2}-\d{2})--")
+# Por el MCP, basic-memory deja «--» en un solo guion; escrito a mano conserva los dos.
+RX_DATE = re.compile(r"^(\d{4}-\d{2}-\d{2})--?(?=[^-])")
 RX_FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 
 

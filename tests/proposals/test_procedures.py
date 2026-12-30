@@ -63,3 +63,11 @@ def test_inline_backticks_and_nested_fences_do_not_swallow_the_section():
         text = f"## Qué pasó\n{noise}\n## Procedimiento\n### X\n1. a\n{noise}\n## Relaciones\nfuera"
         inside, outside = procedures.split_section(text)
         assert "1. a" in inside and "fuera" in outside and "fuera" not in inside, noise
+
+
+def test_reads_episodes_named_by_the_mcp_with_a_single_dash(tmp_path):
+    folder = tmp_path / "episodes" / "2026"
+    folder.mkdir(parents=True)
+    (folder / "2026-12-01-factura.md").write_text(f"## Procedimiento\n### Factura\n{STEPS}\n")
+    (folder / "2026-12-02---rara.md").write_text(f"## Procedimiento\n### Rara\n{STEPS}\n")
+    assert [(p.title, p.day.isoformat()) for p in procedures.read(tmp_path, TODAY)] == [("Factura", "2026-12-01")]

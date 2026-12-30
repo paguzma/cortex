@@ -31,6 +31,11 @@ async def mcp_roundtrip(token: str) -> None:
                     "title": "prueba-e2e", "directory": "references",
                     "content": "# Prueba\n\nNota escrita por la prueba de punta a punta."})
                 assert not written.is_error, written.content[0].text
+                # El nombre de archivo lo pone basic-memory: el lector de procedimientos tiene que verlo.
+                episode = await session.call_tool("write_note", {
+                    "title": "2026-12-01--factura-e2e", "directory": "episodes/2026", "note_type": "episode",
+                    "content": "## Procedimiento\n### Factura e2e\n1. Reunir\n2. Generar\n3. Revisar\n"})
+                assert not episode.is_error, episode.content[0].text
                 for _ in range(20):
                     found = await session.call_tool("search_notes", {"query": "prueba-e2e"})
                     if "prueba-e2e" in found.content[0].text:
@@ -55,6 +60,11 @@ def test_full_flow(tmp_path):
 
     assert httpx.post(f"{URL}/mcp", json={}).status_code == 401
     asyncio.run(mcp_roundtrip(mcp_token))
+    seen = subprocess.run(["docker", "exec", os.environ["CORTEX_E2E_CONTAINER"], "python3", "-c",
+                           "from datetime import date; from cortex import paths; from cortex.proposals import procedures; "
+                           "print([p.title for p in procedures.read(paths.vault_dir(), date(2026, 12, 30))])"],
+                          capture_output=True, text=True, check=True).stdout
+    assert "Factura e2e" in seen
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
