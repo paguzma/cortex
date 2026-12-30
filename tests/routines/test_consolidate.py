@@ -77,3 +77,21 @@ def test_prompt_caps_the_violation_list(ctx):
     assert text.count("suelta-") <= consolidate.MAX_VIOLATIONS
     assert "more violations not shown" in text
     assert len(text.encode()) < 128 * 1024
+
+
+def test_skills_pass_failure_does_not_change_the_result(ctx, monkeypatch):
+    seeded(ctx)
+    ctx.agent, _ = fake_agent()
+
+    def broken(_ctx):
+        raise RuntimeError("x")
+    monkeypatch.setattr(consolidate.skills_pass, "run", broken)
+    result = consolidate.run(ctx)
+    assert result.status == "ok" and "skills failed: RuntimeError" in result.summary
+
+
+def test_skills_pass_is_silent_when_there_is_nothing(ctx):
+    seeded(ctx)
+    ctx.agent, _ = fake_agent()
+    result = consolidate.run(ctx)
+    assert "skills" not in result.summary and "--- skills ---\nnothing new" in result.detail

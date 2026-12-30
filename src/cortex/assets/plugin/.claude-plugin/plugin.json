@@ -1,7 +1,7 @@
 {
   "name": "cortex",
   "description": "Memoria cortex: skills /mem-*, el INDEX al iniciar sesión y el MCP de esta instancia",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "author": {
     "name": "cortex"
   }

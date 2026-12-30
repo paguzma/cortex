@@ -110,6 +110,17 @@ campo `area:` en esas notas y verifica que no cambió nada más.
 - Si hay más de siete, cortex **propone** fusionar los dos más chicos; nunca lo hace solo.
 - Sin credencial de Claude, **Domains** muestra los grupos sin nombre para que los nombres tú.
 
+## Skills sugeridas
+
+Cuando cierras una sesión con `/mem-close` y seguiste un procedimiento, cortex anota sus pasos.
+Si el mismo procedimiento aparece en tres días distintos, la consolidación nocturna te deja
+una skill redactada en **Pending** de Agent OS y en **Skills** (`/setup/skills`).
+
+- **Nunca se instala sola**: lees el texto completo y de qué sesiones salió, y la apruebas, la
+  editas o la descartas. Una descartada no se vuelve a proponer con ese nombre.
+- Lo que no estaba en tus notas queda marcado con `TODO:` y hay que completarlo para aprobar.
+- Son dos por noche como máximo, y cinco esperando en total.
+
 ## Agent OS
 
 En `/os/`, con la misma sesión de admin, está el panel en vivo de tu memoria:

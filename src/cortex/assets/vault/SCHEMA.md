@@ -87,6 +87,8 @@ area: opcional; dominio de la nota (lo asigna el consolidador si falta)
 - **Qué NO guardar:** lo derivable de un repo de código, credenciales, contexto puntual sin
   valor futuro.
 - **Episodios** son append-only; a los 30 días sin re-referencia los archiva el consolidador.
+- **`## Procedimiento` en un episodio** guarda los pasos de algo que podría repetirse. Que se
+  repita entre episodios es a propósito: no se fusiona, resume ni reemplaza por un enlace.
 - **Reorganizar (mover, renombrar, fusionar) solo lo hace el consolidador nocturno.** Los
   demás agentes crean y actualizan.
 

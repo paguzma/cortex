@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }}{% endblock %}
+{% block body %}
+<h1>{{ p.name }}</h1>
+<p class="lead">You did this on {{ p.days }} different days. Read the whole text before approving: your agents will follow it. Nothing is installed until you approve.</p>
+<form method="post">
+  <textarea name="text" spellcheck="false">{{ text }}</textarea>
+  <p class="hint">Complete every <code>TODO:</code> before approving. To rename the skill, change <code>name</code>.</p>
+  <div class="row"><button name="action" value="approve">Approve and publish</button><button name="action" value="dismiss" class="secondary" formnovalidate>Dismiss</button><a href="/setup/skills" style="align-self:center">Later</a></div>
+</form>
+<h2>Where it comes from</h2>
+{% for e in p.evidence %}
+<h3>{{ e.date }} · {{ e.title }}</h3>
+<p class="muted"><code>{{ e.episode }}</code></p>
+<pre style="white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere">{{ e.steps }}</pre>
+{% endfor %}
+{% endblock %}

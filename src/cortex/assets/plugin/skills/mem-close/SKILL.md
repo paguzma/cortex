@@ -10,6 +10,12 @@ description: Cierre de una sesión de trabajo. Escribe el episodio del día y pr
    - **Decisiones**: las tomadas; si una amerita nota propia, créala en `decisions/` y
      enlázala.
    - **Pendientes**: qué quedó abierto y quién lo destraba.
+   - **Procedimiento** (solo si aplica): si la sesión siguió una secuencia de 3 pasos o más
+     que podría repetirse, anótala bajo `## Procedimiento`, con un `### <qué se hizo>` por
+     procedimiento y los pasos numerados. Escribe lo que se hizo de verdad, en orden y con las
+     correcciones que pidió la persona. Sin secretos ni datos de esa vez (montos, nombres de
+     clientes). Si no hubo procedimiento, no pongas la sección. De noche, cortex busca los que
+     se repiten y propone convertirlos en skill.
    - **Relaciones**: `sobre [[entidad]]` por cada entidad tocada.
 2. Por CADA hecho durable que surgió en la sesión (estado nuevo, gotcha, regla, acceso),
    aplica los pasos de `mem-save` sobre su nota canónica. El episodio NO reemplaza esa
