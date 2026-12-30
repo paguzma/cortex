@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Agent OS</title>
 <!--
   Panel de solo lectura de una instancia cortex.
@@ -195,6 +195,64 @@
   .kindBar{display:flex; height:4px; border-radius:2px; overflow:hidden; margin-top:10px; background:#1c2128}
   .kindBar .vault{background:#b392f0} .kindBar .routine{background:var(--bad)} .kindBar .token{background:var(--warn)} .kindBar .review{background:#79b8ff}
   .kindLegend{font:9px ui-monospace,Menlo,monospace; letter-spacing:.1em; color:var(--faint); margin-top:5px}
+  /* --- teléfono: una columna, controles en filas que se deslizan, tarjetas a pantalla ---
+     Va al final a propósito: pisa las reglas de escritorio con la misma especificidad. */
+  @media (max-width:700px), (max-height:500px) and (pointer:coarse){
+    body{font-size:15px; padding-bottom:env(safe-area-inset-bottom)}
+    header{padding:calc(10px + env(safe-area-inset-top)) 14px 10px; flex-wrap:wrap; gap:8px}
+    .statusbar{display:grid; grid-template-columns:auto auto; justify-content:space-between; width:100%; gap:6px 14px; font-size:11px; letter-spacing:.04em}
+    #chips:not(:has(.bad)){display:none}   /* repite «Data»; solo aparece si algo falla */
+    .chips{margin-left:0}
+    main{padding:10px; gap:10px; grid-template-columns:minmax(0,1fr)}
+    .col{gap:10px}
+    #right{order:0} #left{order:1}         /* lo pendiente antes que los números */
+
+    .center{height:auto; min-height:0; overflow:visible}
+    .center:fullscreen{overflow:auto}
+    .canvasBox{flex:none; height:min(100vw, 72vh)}
+    .title{padding:12px 0 0}
+    .title .t1{font-size:19px; letter-spacing:.24em}
+    .title .t2, .toolbar .lbl, #fullscreen{display:none}   /* el iPhone no tiene pantalla completa para esto */
+    .toolbar{padding:10px 10px 6px; gap:8px}
+    .toolbar .group, .legend{width:100%; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; overscroll-behavior-x:contain}
+    .toolbar .group::-webkit-scrollbar, .legend::-webkit-scrollbar{display:none}
+    .btn{font-size:12px; letter-spacing:.04em; min-height:38px; padding:0 13px}
+    .toolbar .group .btn{flex:1 0 auto}
+    .tools{width:100%; margin-left:0; gap:8px}
+    .tools .btn{flex:1}
+    .search{order:-1; flex:1 0 100%}
+    .search input, .search input:focus{width:100%; font-size:16px; padding:8px 12px}   /* con menos de 16px iOS hace zoom solo */
+    #results{left:0; right:0; width:auto}
+    #results div{font-size:14px; padding:11px 10px}
+    .legends{padding:4px 10px 6px; gap:4px}
+    .legend span{font-size:12px; padding:6px 10px; flex:0 0 auto}
+    .types span{padding:6px 8px}
+    .footer{font-size:11px; padding:9px 12px; letter-spacing:0}
+
+    .box{padding:14px}
+    .box h2{font-size:12px; letter-spacing:.1em}
+    .row, .routine, .client, .pending{font-size:14px; padding:9px 0}
+    .routine .when, .client .seen, .pending .days, .more, .hint{font-size:12px}
+    .routine .result, .client .name small{font-size:12px}
+    .routine .result{margin-top:0}
+    .pending .text{white-space:normal; line-height:1.4}
+    .pending .kind, .tag, .kindLegend{font-size:10px}
+    .more{padding:12px 0}
+
+    #tip{display:none}                      /* en el teléfono no hay hover: el toque abre la tarjeta */
+    #card{position:fixed; left:8px; right:8px; bottom:calc(8px + env(safe-area-inset-bottom)); width:auto; max-height:55vh; z-index:20;
+          padding:14px 16px; font-size:13px; border-radius:14px}
+    #card .head, #card .meta{font-size:12px}
+    #card h3{font-size:17px}
+    #card .x, #reader .x{font-size:26px; width:40px; height:40px; margin:-8px -10px -8px auto}
+    #card .neigh{gap:4px 14px} #card .neigh span{font-size:13px; padding:5px 0}
+    #card .actions button{font-size:12px; letter-spacing:.03em; min-height:38px; padding:0 13px}
+    #reader{position:fixed; inset:0; z-index:30; border:0; border-radius:0; background:var(--bg);
+            padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+    #reader .head{font-size:12px; padding:12px 16px; gap:8px} #reader .path{overflow-wrap:anywhere}
+    #reader .runs{font-size:16px; max-width:45%}
+    #reader pre{font:15px/1.6 ui-sans-serif,system-ui,-apple-system,sans-serif; padding:16px; overflow-wrap:anywhere; -webkit-overflow-scrolling:touch}
+  }
 </style>
 </head>
 <body>
@@ -241,6 +299,6 @@
   <div class="col" id="right"></div>
 </main>
 
-<script src="app.js?v=2026-12-09.1"></script>
+<script src="app.js?v=2026-12-30.2"></script>
 </body>
 </html>

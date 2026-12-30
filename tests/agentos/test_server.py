@@ -190,3 +190,41 @@ def test_write_wakes_collector_early(monkeypatch):
     live.wake.set()
     t.join(2)
     assert len(calls) == 2
+
+
+def _count_collections(monkeypatch, statuses, wait):
+    """Corre collect_loop con cada recolección viendo el siguiente estado del MCP."""
+    import threading
+    import time
+    from cortex.agentos import server
+    live = server.Live()
+    calls = []
+
+    def fake():
+        calls.append(1)
+        return statuses[min(len(calls), len(statuses)) - 1]
+    monkeypatch.setattr(live, "collect_once", fake)
+    monkeypatch.setattr(server, "RETRY_DOWN_S", 0.02)
+    monkeypatch.setattr(server, "RETRY_DOWN_MAX", 3)
+    t = threading.Thread(target=live.collect_loop, kwargs={"every": 60}, daemon=True)
+    t.start()
+    time.sleep(wait)
+    live.stop.set()
+    live.wake.set()
+    t.join(2)
+    return len(calls)
+
+
+def test_down_at_startup_is_measured_again_soon(monkeypatch):
+    assert _count_collections(monkeypatch, ["down", "down", "up"], 0.4) == 3
+
+
+def test_a_lasting_down_goes_back_to_the_normal_pace(monkeypatch):
+    assert _count_collections(monkeypatch, ["down"], 0.5) == 4
+
+
+def test_collect_once_returns_the_mcp_status(monkeypatch):
+    from cortex.agentos import server
+    live = server.Live()
+    monkeypatch.setattr(server.collector, "collect", lambda: {"mcp": {"status": "down"}})
+    assert live.collect_once() == "down"
